@@ -2,28 +2,46 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  AlertTriangle,
   ArrowDownToLine,
   ArrowRight,
   Bell,
+  Bookmark,
   BookCopy,
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronLeft,
   ChevronDown,
   ChevronRight,
-  CircleHelp,
   Clock3,
+  CircleDot,
   Eye,
   EyeOff,
   FileBarChart,
+  FileText,
+  Filter,
+  Globe2,
+  GraduationCap,
+  Hourglass,
+  ImagePlus,
+  Info,
+  Landmark,
   LayoutDashboard,
   LibraryBig,
   LockKeyhole,
+  MapPin,
   Mail,
   LogOut,
+  Layers3,
   Menu,
+  Music2,
   Plus,
+  CalendarDays,
+  RefreshCw,
+  Save,
   Search,
+  Settings,
   ShieldCheck,
   Tags,
   Undo2,
@@ -41,6 +59,9 @@ type MenuId =
   | 'dashboard'
   | 'books'
   | 'copies'
+  | 'categories'
+  | 'genres'
+  | 'shelves'
   | 'members'
   | 'verification'
   | 'requests'
@@ -59,6 +80,11 @@ type Book = {
   year: number
   shelf: string
   copies: number
+  genre?: string
+  publisher?: string
+  description?: string
+  language?: string
+  cover?: string
 }
 
 type Copy = {
@@ -104,6 +130,33 @@ type SearchLog = {
   date: string
 }
 
+type CatalogKind = 'categories' | 'authors' | 'genres' | 'shelves'
+
+type CatalogEntry = {
+  id: number
+  name: string
+  description?: string
+  active?: boolean
+  country?: string
+  birthDate?: string
+  photo?: string
+  code?: string
+  location?: string
+  capacity?: number
+}
+
+type CompactFilterOption = {
+  value: string
+  label: string
+  icon: LucideIcon
+}
+
+type DeleteTarget = {
+  kind: 'book' | 'copy' | 'member' | CatalogKind
+  id: number
+  name: string
+}
+
 type NavItem = {
   id: MenuId
   label: string
@@ -115,6 +168,9 @@ const navigation: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Menu utama' },
   { id: 'books', label: 'Data Buku', icon: BookOpen, group: 'Manajemen koleksi' },
   { id: 'copies', label: 'Data Eksemplar', icon: BookCopy, group: 'Manajemen koleksi' },
+  { id: 'categories', label: 'Kategori Buku', icon: Tags, group: 'Manajemen koleksi' },
+  { id: 'genres', label: 'Genre Buku', icon: Music2, group: 'Manajemen koleksi' },
+  { id: 'shelves', label: 'Data Rak', icon: MapPin, group: 'Manajemen koleksi' },
   { id: 'members', label: 'Data Anggota', icon: UsersRound, group: 'Manajemen anggota' },
   { id: 'verification', label: 'Verifikasi Anggota', icon: UserCheck, group: 'Manajemen anggota' },
   { id: 'requests', label: 'Pengajuan Peminjaman', icon: CheckCircle2, group: 'Sirkulasi buku' },
@@ -131,6 +187,42 @@ const initialBooks: Book[] = [
   { id: 3, title: 'Laut Bercerita', author: 'Leila S. Chudori', category: 'Novel', year: 2017, shelf: 'A-04', copies: 10 },
   { id: 4, title: 'Pemrograman Web', author: 'Abdul Kadir', category: 'Teknologi', year: 2022, shelf: 'C-02', copies: 6 },
   { id: 5, title: 'Sejarah Nusantara', author: 'M. Yamin', category: 'Sejarah', year: 2018, shelf: 'B-01', copies: 9 },
+]
+
+const initialCategories: CatalogEntry[] = [
+  { id: 1, name: 'Fiksi', description: 'Cerita imajinasi dan rekaan.', active: true },
+  { id: 2, name: 'Nonfiksi', description: 'Buku berdasarkan fakta dan kenyataan.', active: true },
+  { id: 3, name: 'Pendidikan', description: 'Buku pembelajaran dan pengembangan ilmu.', active: true },
+  { id: 4, name: 'Agama', description: 'Buku keagamaan dan spiritualitas.', active: true },
+  { id: 5, name: 'Sejarah', description: 'Catatan peristiwa dan sejarah.', active: true },
+  { id: 6, name: 'Teknologi', description: 'Ilmu komputer dan teknologi.', active: true },
+  { id: 7, name: 'Novel', description: 'Karya prosa fiksi dalam bentuk panjang.', active: true },
+  { id: 8, name: 'Biografi', description: 'Kisah hidup tokoh dan figur.', active: true },
+]
+
+const initialAuthors: CatalogEntry[] = [
+  { id: 1, name: 'Andrea Hirata', country: 'Indonesia' },
+  { id: 2, name: 'Cindy Adams', country: 'Amerika Serikat' },
+  { id: 3, name: 'Leila S. Chudori', country: 'Indonesia' },
+  { id: 4, name: 'Abdul Kadir', country: 'Indonesia' },
+  { id: 5, name: 'M. Yamin', country: 'Indonesia' },
+  { id: 6, name: 'Tere Liye', country: 'Indonesia' },
+  { id: 7, name: 'J.K. Rowling', country: 'Inggris' },
+]
+
+const initialGenres: CatalogEntry[] = [
+  { id: 1, name: 'Romantis', description: 'Kisah tentang hubungan dan percintaan.' },
+  { id: 2, name: 'Misteri', description: 'Cerita penuh teka-teki dan penyelidikan.' },
+  { id: 3, name: 'Fantasi', description: 'Kisah dunia dan peristiwa imajinatif.' },
+  { id: 4, name: 'Petualangan', description: 'Kisah perjalanan dan penjelajahan.' },
+]
+
+const initialShelves: CatalogEntry[] = [
+  { id: 1, code: 'A-01', name: 'Rak Novel', location: 'Lantai 1', capacity: 50, description: 'Koleksi novel.' },
+  { id: 2, code: 'B-01', name: 'Rak Sejarah', location: 'Lantai 1', capacity: 40, description: 'Koleksi sejarah.' },
+  { id: 3, code: 'C-02', name: 'Rak Teknologi', location: 'Lantai 2', capacity: 60, description: 'Koleksi teknologi.' },
+  { id: 4, code: 'B-03', name: 'Rak Biografi', location: 'Lantai 1', capacity: 35, description: 'Koleksi biografi.' },
+  { id: 5, code: 'A-04', name: 'Rak Fiksi', location: 'Lantai 1', capacity: 45, description: 'Koleksi fiksi.' },
 ]
 
 const initialCopies: Copy[] = [
@@ -175,6 +267,9 @@ const menuTitles: Record<MenuId, string> = {
   dashboard: 'Dashboard',
   books: 'Data Buku',
   copies: 'Data Eksemplar',
+  categories: 'Kategori Buku',
+  genres: 'Genre Buku',
+  shelves: 'Data Rak',
   members: 'Data Anggota',
   verification: 'Verifikasi Anggota',
   requests: 'Pengajuan Peminjaman',
@@ -210,15 +305,34 @@ export default function PustakawanApp() {
   const [topbarMenuOpen, setTopbarMenuOpen] = useState(false)
   const [books, setBooks] = useState(initialBooks)
   const [copies, setCopies] = useState(initialCopies)
+  const [categories, setCategories] = useState(initialCategories)
+  const [, setAuthors] = useState(initialAuthors)
+  const [genres, setGenres] = useState(initialGenres)
+  const [shelves, setShelves] = useState(initialShelves)
   const [members, setMembers] = useState(initialMembers)
   const [loans, setLoans] = useState(initialLoans)
   const [transactions, setTransactions] = useState(initialTransactions)
   const [searches] = useState(initialSearches)
   const [bookDialog, setBookDialog] = useState<Book | null | undefined>(undefined)
+  const [previewBook, setPreviewBook] = useState<Book | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [memberSearch, setMemberSearch] = useState('')
   const [searchFilter, setSearchFilter] = useState('')
   const isRegister = location.pathname.endsWith('/register')
   const activeMenu = parseMenu(location.pathname)
+  const compactTopbar = activeMenu === 'books'
+    || activeMenu === 'copies'
+    || activeMenu === 'categories'
+    || activeMenu === 'genres'
+    || activeMenu === 'shelves'
+    || activeMenu === 'members'
+    || activeMenu === 'verification'
+    || activeMenu === 'requests'
+    || activeMenu === 'active'
+    || activeMenu === 'returns'
+    || activeMenu === 'history'
+    || activeMenu === 'reports'
+    || activeMenu === 'searches'
 
   function navigate(nextPath: string) {
     routerNavigate(nextPath)
@@ -237,6 +351,38 @@ export default function PustakawanApp() {
     localStorage.removeItem(authKey)
     setSignedIn(false)
     navigate('/login')
+  }
+
+  function saveCatalogEntry(kind: CatalogKind, entry: CatalogEntry) {
+    const update = (current: CatalogEntry[]) => entry.id
+      ? current.map((item) => item.id === entry.id ? entry : item)
+      : [...current, { ...entry, id: Date.now() }]
+    if (kind === 'categories') setCategories(update)
+    if (kind === 'authors') setAuthors(update)
+    if (kind === 'genres') setGenres(update)
+    if (kind === 'shelves') setShelves(update)
+  }
+
+  function deleteCatalogEntry(kind: CatalogKind, id: number) {
+    const remove = (current: CatalogEntry[]) => current.filter((entry) => entry.id !== id)
+    if (kind === 'categories') setCategories(remove)
+    if (kind === 'authors') setAuthors(remove)
+    if (kind === 'genres') setGenres(remove)
+    if (kind === 'shelves') setShelves(remove)
+  }
+
+  function confirmDelete() {
+    if (!deleteTarget) return
+    if (deleteTarget.kind === 'book') {
+      setBooks((current) => current.filter((book) => book.id !== deleteTarget.id))
+    } else if (deleteTarget.kind === 'copy') {
+      setCopies((current) => current.filter((copy) => copy.id !== deleteTarget.id))
+    } else if (deleteTarget.kind === 'member') {
+      setMembers((current) => current.filter((member) => member.id !== deleteTarget.id))
+    } else {
+      deleteCatalogEntry(deleteTarget.kind, deleteTarget.id)
+    }
+    setDeleteTarget(null)
   }
 
   function addTransaction(name: string, title: string, action: string, status: string) {
@@ -278,7 +424,7 @@ export default function PustakawanApp() {
 
   const filteredMembers = useMemo(() => {
     const term = memberSearch.toLocaleLowerCase('id')
-    return members.filter((member) => `${member.name} ${member.email} ${member.number}`.toLocaleLowerCase('id').includes(term))
+    return members.filter((member) => member.status === 'Aktif' && `${member.name} ${member.email} ${member.number}`.toLocaleLowerCase('id').includes(term))
   }, [memberSearch, members])
 
   if (!signedIn) {
@@ -318,7 +464,6 @@ export default function PustakawanApp() {
           })}
         </nav>
         <div className="librarian-sidebar-foot">
-          <div className="sidebar-help"><span><CircleHelp size={17} /></span><div><strong>Butuh bantuan?</strong><small>Pusat bantuan pustakawan</small></div><ChevronRight size={15} /></div>
           <div className="librarian-account-wrap">
             {profileMenuOpen && <div className="librarian-account-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => navigate('/pustakawan/profile')}><UserRound size={17} /> Profil Saya</button>
@@ -334,24 +479,26 @@ export default function PustakawanApp() {
       </aside>
 
       <main className="librarian-main">
-        <header className="librarian-topbar">
+        <header className={`librarian-topbar ${compactTopbar ? 'is-compact' : ''}`}>
           <button type="button" className="mobile-menu-button" onClick={() => setMobileSidebar(true)} aria-label="Buka menu"><Menu size={21} /></button>
-          {activeMenu !== 'books' && activeMenu !== 'copies' && <label className="librarian-global-search"><Search size={18} /><input value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Cari anggota..." aria-label="Cari anggota" /><kbd>Ctrl K</kbd></label>}
-          <div className="topbar-right">
-            <button type="button" className="topbar-icon-button" aria-label="Notifikasi"><Bell size={19} /><i /></button>
-            <span className="topbar-divider" />
-            <div className="topbar-account-wrap">
-              <button type="button" className={`topbar-account-button ${topbarMenuOpen ? 'is-open' : ''}`} onClick={() => { setProfileMenuOpen(false); setTopbarMenuOpen((open) => !open) }} aria-haspopup="menu" aria-expanded={topbarMenuOpen}>
-                <span className="topbar-user-avatar">SN</span>
-                <span className="topbar-user-copy"><strong>Siti Nurhaliza</strong><small>Pustakawan</small></span>
-                <ChevronDown size={16} className="topbar-chevron" />
-              </button>
-              {topbarMenuOpen && <div className="topbar-account-menu" role="menu">
-                <button type="button" role="menuitem" onClick={() => navigate('/pustakawan/profile')}><UserRound size={16} /> Profil Saya</button>
-                <button type="button" role="menuitem" onClick={signOut}><LogOut size={16} /> Keluar</button>
-              </div>}
+          {!compactTopbar && <>
+            <label className="librarian-global-search"><Search size={18} /><input value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Cari anggota..." aria-label="Cari anggota" /><kbd>Ctrl K</kbd></label>
+            <div className="topbar-right">
+              <button type="button" className="topbar-icon-button" aria-label="Notifikasi"><Bell size={19} /><i /></button>
+              <span className="topbar-divider" />
+              <div className="topbar-account-wrap">
+                <button type="button" className={`topbar-account-button ${topbarMenuOpen ? 'is-open' : ''}`} onClick={() => { setProfileMenuOpen(false); setTopbarMenuOpen((open) => !open) }} aria-haspopup="menu" aria-expanded={topbarMenuOpen}>
+                  <span className="topbar-user-avatar">SN</span>
+                  <span className="topbar-user-copy"><strong>Siti Nurhaliza</strong><small>Pustakawan</small></span>
+                  <ChevronDown size={16} className="topbar-chevron" />
+                </button>
+                {topbarMenuOpen && <div className="topbar-account-menu" role="menu">
+                  <button type="button" role="menuitem" onClick={() => navigate('/pustakawan/profile')}><UserRound size={16} /> Profil Saya</button>
+                  <button type="button" role="menuitem" onClick={signOut}><LogOut size={16} /> Keluar</button>
+                </div>}
+              </div>
             </div>
-          </div>
+          </>}
         </header>
 
         <div className="librarian-content">
@@ -361,10 +508,13 @@ export default function PustakawanApp() {
           </div>
 
           {activeMenu === 'dashboard' && <Dashboard books={books} members={members} loans={loans} transactions={transactions} navigate={navigate} />}
-          {activeMenu === 'books' && <BooksPage books={books} onAdd={() => setBookDialog(null)} onEdit={setBookDialog} onDelete={(id) => setBooks((current) => current.filter((book) => book.id !== id))} />}
-          {activeMenu === 'copies' && <CopiesPage copies={copies} books={books} setCopies={setCopies} />}
-          {activeMenu === 'members' && <MembersPage members={filteredMembers} search={memberSearch} onSearch={setMemberSearch} onAdd={(member) => setMembers((current) => [...current, { ...member, id: Date.now(), status: 'Aktif' }])} onStatus={updateMember} />}
-          {activeMenu === 'verification' && <VerificationPage members={members.filter((member) => member.status === 'Menunggu')} onStatus={updateMember} />}
+          {activeMenu === 'books' && <BooksPage books={books} onAdd={() => setBookDialog(null)} onEdit={setBookDialog} onPreview={setPreviewBook} onDelete={(book) => setDeleteTarget({ kind: 'book', id: book.id, name: book.title })} />}
+          {activeMenu === 'copies' && <CopiesPage copies={copies} books={books} setCopies={setCopies} onDelete={(copy) => setDeleteTarget({ kind: 'copy', id: copy.id, name: copy.code })} />}
+          {activeMenu === 'categories' && <CategoriesPage entries={categories} books={books} onSave={(entry) => saveCatalogEntry('categories', entry)} onDelete={(entry) => setDeleteTarget({ kind: 'categories', id: entry.id, name: entry.name })} />}
+          {activeMenu === 'genres' && <CatalogPage kind="genres" entries={genres} books={books} onSave={saveCatalogEntry} onDelete={(kind, entry) => setDeleteTarget({ kind, id: entry.id, name: entry.name })} />}
+          {activeMenu === 'shelves' && <CatalogPage kind="shelves" entries={shelves} books={books} onSave={saveCatalogEntry} onDelete={(kind, entry) => setDeleteTarget({ kind, id: entry.id, name: entry.name })} />}
+          {activeMenu === 'members' && <MembersPage members={filteredMembers} search={memberSearch} onSearch={setMemberSearch} onAdd={(member) => setMembers((current) => [...current, { ...member, id: Date.now(), status: 'Menunggu' }])} onDelete={(member) => setDeleteTarget({ kind: 'member', id: member.id, name: member.name })} />}
+          {activeMenu === 'verification' && <VerificationPage members={members} onStatus={updateMember} onDelete={(member) => setDeleteTarget({ kind: 'member', id: member.id, name: member.name })} />}
           {activeMenu === 'requests' && <RequestsPage loans={loans.filter((loan) => loan.status === 'Menunggu')} onStatus={updateLoan} />}
           {activeMenu === 'active' && <ActiveLoansPage loans={loans.filter((loan) => loan.status === 'Dipinjam')} onReturn={(id) => updateLoan(id, 'Dikembalikan')} />}
           {activeMenu === 'returns' && <ReturnsPage loans={loans.filter((loan) => loan.status === 'Dikembalikan')} />}
@@ -374,10 +524,12 @@ export default function PustakawanApp() {
           {activeMenu === 'profile' && <PustakawanProfilePage />}
         </div>
       </main>
-      {bookDialog !== undefined && <BookDialog book={bookDialog} onClose={() => setBookDialog(undefined)} onSave={(book) => {
+      {bookDialog !== undefined && <BookDialog book={bookDialog} categories={categories} genres={genres} shelves={shelves} onClose={() => setBookDialog(undefined)} onSave={(book) => {
         setBooks((current) => book.id ? current.map((item) => item.id === book.id ? book : item) : [...current, { ...book, id: Date.now() }])
         setBookDialog(undefined)
       }} />}
+      {previewBook && <BookPreviewDialog book={previewBook} onClose={() => setPreviewBook(null)} />}
+      {deleteTarget && <DeleteConfirmDialog target={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} />}
     </div>
   )
 }
@@ -503,60 +655,1116 @@ function PageToolbar({ count, action, actionLabel = 'Tambah data', search, onSea
   return <div className="page-toolbar"><span className="table-count">{count} data ditemukan</span><div className="toolbar-actions">{onSearch && <label className="table-search"><Search size={16} /><input value={search ?? ''} onChange={(event) => onSearch(event.target.value)} placeholder="Cari data..." /></label>}{action && <button type="button" className="primary-action" onClick={action}><Plus size={16} /> {actionLabel}</button>}</div></div>
 }
 
-function BooksPage({ books, onAdd, onEdit, onDelete }: { books: Book[]; onAdd: () => void; onEdit: (book: Book) => void; onDelete: (id: number) => void }) {
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Daftar koleksi buku</h2><p>Tambah, ubah, dan kelola informasi koleksi perpustakaan.</p></div><span className="section-icon"><BookOpen size={20} /></span></div><PageToolbar count={books.length} action={onAdd} /><div className="table-scroll"><table><thead><tr><th>INFORMASI BUKU</th><th>KATEGORI</th><th>TAHUN</th><th>LOKASI RAK</th><th>EKSEMPLAR</th><th className="action-head">AKSI</th></tr></thead><tbody>{books.map((book) => <tr key={book.id}><td><span className="table-book"><i><BookOpen size={17} /></i><span><strong>{book.title}</strong><small>{book.author}</small></span></span></td><td><span className="category-chip">{book.category}</span></td><td>{book.year}</td><td>Rak {book.shelf}</td><td>{book.copies} buku</td><td><span className="row-actions"><button type="button" onClick={() => onEdit(book)} aria-label={`Edit ${book.title}`}><Pencil size={15} /></button><button type="button" onClick={() => onDelete(book.id)} aria-label={`Hapus ${book.title}`}><Trash2 size={15} /></button></span></td></tr>)}</tbody></table>{books.length === 0 && <EmptyState title="Belum ada data buku" message="Tambahkan buku pertama ke koleksi." />}</div></section>
+function BooksPage({ books, onAdd, onEdit, onPreview, onDelete }: { books: Book[]; onAdd: () => void; onEdit: (book: Book) => void; onPreview: (book: Book) => void; onDelete: (book: Book) => void }) {
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('Semua Kategori')
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+  const categories = Array.from(new Set(books.map((book) => book.category)))
+  const categoryOptions: CompactFilterOption[] = [
+    { value: 'Semua Kategori', label: 'Semua Kategori', icon: BookOpen },
+    ...categories.map((item) => ({ value: item, label: item, icon: getCategoryIcon(item) })),
+  ]
+  const filteredBooks = books.filter((book) => {
+    const matchesQuery = `${book.title} ${book.author} ${book.category}`.toLocaleLowerCase('id').includes(query.toLocaleLowerCase('id'))
+    return matchesQuery && (category === 'Semua Kategori' || book.category === category)
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredBooks.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const visibleBooks = filteredBooks.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const firstItem = filteredBooks.length ? (currentPage - 1) * pageSize + 1 : 0
+  const lastItem = Math.min(currentPage * pageSize, filteredBooks.length)
+  const pageNumbers = pageCount <= 5
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : Array.from(new Set([1, currentPage - 1, currentPage, currentPage + 1, pageCount])).filter((number) => number > 0 && number <= pageCount).sort((a, b) => a - b)
+  const bookStats = [
+    { title: 'Total Judul Buku', value: books.length, icon: BookOpen, tone: 'blue' },
+    { title: 'Total Eksemplar', value: books.reduce((total, book) => total + book.copies, 0), icon: Layers3, tone: 'purple' },
+    { title: 'Kategori Terpakai', value: categories.length, icon: Tags, tone: 'green' },
+  ]
+
+  return (
+    <div className="category-management-page">
+      <div className="category-stats-grid books-overview-stats">
+        {bookStats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><Icon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
+      </div>
+      <section className="panel books-panel">
+        <div className="books-toolbar">
+          <label className="books-search"><Search size={18} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Cari judul buku, penulis, atau kategori..." aria-label="Cari judul buku, penulis, atau kategori" /></label>
+          <CompactFilterDropdown id="book-category-filter-menu" ariaLabel="Filter kategori buku" value={category} options={categoryOptions} triggerIcon={Filter} onChange={(value) => { setCategory(value); setPage(1) }} />
+          <button type="button" className="primary-action books-add-button" onClick={onAdd}><Plus size={17} /> Tambah Data</button>
+        </div>
+        <div className="books-table-scroll">
+          <table className="books-table mobile-card-table">
+            <thead><tr><th>No</th><th>Informasi Buku</th><th>Kategori</th><th>Tahun</th><th>Lokasi Rak</th><th>Eksemplar</th><th>Aksi</th></tr></thead>
+            <tbody>{visibleBooks.map((book, index) => (
+              <tr key={book.id}>
+                <td className="book-row-number" data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
+                <td data-label="Informasi Buku"><span className="book-table-info"><i className={`book-table-cover ${book.category.toLocaleLowerCase('id').replaceAll(' ', '-')}`}><BookOpen size={18} /></i><span><strong>{book.title}</strong><small>{book.author}</small></span></span></td>
+                <td data-label="Kategori"><span className={`book-category-tag ${book.category.toLocaleLowerCase('id').replaceAll(' ', '-')}`}>{book.category}</span></td>
+                <td data-label="Tahun">{book.year}</td>
+                <td data-label="Lokasi Rak">Rak {book.shelf}</td>
+                <td data-label="Eksemplar">{book.copies} buku</td>
+                <td data-label="Aksi"><span className="book-row-actions"><button type="button" onClick={() => onPreview(book)} aria-label={`Preview ${book.title}`}><Eye size={17} /></button><button type="button" onClick={() => onEdit(book)} aria-label={`Edit ${book.title}`}><Pencil size={17} /></button><button type="button" onClick={() => onDelete(book)} aria-label={`Hapus ${book.title}`}><Trash2 size={17} /></button></span></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {filteredBooks.length === 0 && <EmptyState title="Buku tidak ditemukan" message="Ubah kata pencarian atau pilih kategori lain." />}
+        </div>
+        <footer className="books-pagination">
+          <span>Menampilkan {firstItem}–{lastItem} dari {filteredBooks.length} data</span>
+          <nav aria-label="Halaman daftar buku">
+            <button type="button" aria-label="Halaman sebelumnya" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={17} /></button>
+            {pageNumbers.map((number, index) => <span className="pagination-item" key={number}>{pageCount > 5 && index > 0 && number - pageNumbers[index - 1] > 1 && <i>…</i>}<button type="button" className={currentPage === number ? 'active' : ''} aria-current={currentPage === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button></span>)}
+            <button type="button" aria-label="Halaman berikutnya" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight size={17} /></button>
+          </nav>
+        </footer>
+      </section>
+    </div>
+  )
 }
 
-function BookDialog({ book, onClose, onSave }: { book: Book | null; onClose: () => void; onSave: (book: Book) => void }) {
+function getCategoryIcon(category: string): LucideIcon {
+  return category === 'Semua Kategori' || category === 'Novel'
+    ? BookOpen
+    : category === 'Biografi'
+      ? FileText
+      : category === 'Nonfiksi'
+        ? GraduationCap
+        : category === 'Agama'
+          ? Landmark
+          : category === 'Sejarah'
+            ? Hourglass
+      : category === 'Teknologi'
+        ? Settings
+        : category === 'Fiksi' || category === 'Pendidikan'
+          ? BookOpen
+          : Tags
+}
+
+function CategoriesPage({ entries, books, onSave, onDelete }: {
+  entries: CatalogEntry[]
+  books: Book[]
+  onSave: (entry: CatalogEntry) => void
+  onDelete: (entry: CatalogEntry) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [dialog, setDialog] = useState<CatalogEntry | null | undefined>(undefined)
+  const pageSize = 5
+  const normalizedQuery = query.toLocaleLowerCase('id')
+  const filtered = entries.filter((entry) => `${entry.name} ${entry.description ?? ''}`.toLocaleLowerCase('id').includes(normalizedQuery))
+  const activeCount = entries.filter((entry) => entry.active !== false).length
+  const usedCount = entries.filter((entry) => books.some((book) => book.category === entry.name)).length
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const pageNumbers = pageCount <= 5
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : Array.from(new Set([1, currentPage - 1, currentPage, currentPage + 1, pageCount])).filter((number) => number > 0 && number <= pageCount).sort((a, b) => a - b)
+
+  const stats = [
+    { title: 'Total Kategori', value: entries.length, icon: BookOpen, tone: 'blue' },
+    { title: 'Kategori Aktif', value: activeCount, icon: Bookmark, tone: 'purple' },
+    { title: 'Kategori Digunakan', value: usedCount, icon: CheckCircle2, tone: 'green' },
+  ]
+
+  return (
+    <>
+      <section className="category-management-page">
+        <div className="category-stats-grid">
+          {stats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><Icon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
+        </div>
+        <section className="panel category-management-panel">
+          <div className="category-management-toolbar">
+            <label className="category-management-search"><Search size={19} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Cari nama kategori..." aria-label="Cari nama kategori" /></label>
+            <button type="button" className="category-reset-button" onClick={() => { setQuery(''); setPage(1) }}><RefreshCw size={17} /> Reset</button>
+            <button type="button" className="primary-action category-add-button" onClick={() => setDialog(null)}><Plus size={18} /> Tambah Kategori</button>
+          </div>
+          <div className="table-scroll category-management-table-scroll">
+            <table className="category-management-table mobile-card-table">
+              <thead><tr><th>No</th><th colSpan={2}>Nama Kategori</th><th>Deskripsi</th><th>Jumlah Buku</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody>{visible.map((entry, index) => {
+                const Icon = getCategoryIcon(entry.name)
+                const tone = getCategoryTone(entry.name)
+                const count = books.filter((book) => book.category === entry.name).length
+                const isActive = entry.active !== false
+                return (
+                  <tr key={entry.id}>
+                    <td data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
+                    <td data-label=""><span className={`category-row-icon ${tone}`}><Icon size={18} /></span></td>
+                    <td data-label="Nama Kategori"><strong className="category-row-name">{entry.name}</strong></td>
+                    <td className="category-row-description" data-label="Deskripsi">{entry.description || '—'}</td>
+                    <td className="category-book-total" data-label="Jumlah Buku">{count}</td>
+                    <td data-label="Status"><span className={`category-status-pill ${isActive ? 'active' : 'inactive'}`}><i />{isActive ? 'Aktif' : 'Nonaktif'}</span></td>
+                    <td data-label="Aksi"><span className="catalog-row-actions"><button type="button" className="book-row-action edit" onClick={() => setDialog(entry)} aria-label={`Edit kategori ${entry.name}`}><Pencil size={15} /></button><button type="button" className="book-row-action delete" onClick={() => onDelete(entry)} aria-label={`Hapus kategori ${entry.name}`}><Trash2 size={15} /></button></span></td>
+                  </tr>
+                )
+              })}</tbody>
+            </table>
+            {filtered.length === 0 && <EmptyState title="Kategori tidak ditemukan" message={query ? 'Coba ubah kata pencarian.' : 'Tambahkan kategori untuk mulai mengelola koleksi.'} />}
+          </div>
+          <footer className="books-pagination category-management-pagination">
+            <span>Menampilkan {filtered.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filtered.length)} dari {filtered.length} data</span>
+            <nav aria-label="Halaman daftar kategori">
+              <button type="button" aria-label="Halaman kategori sebelumnya" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={17} /></button>
+              {pageNumbers.map((number) => <span className="pagination-item" key={number}><button type="button" className={currentPage === number ? 'active' : ''} aria-current={currentPage === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button></span>)}
+              <button type="button" aria-label="Halaman kategori berikutnya" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight size={17} /></button>
+            </nav>
+          </footer>
+        </section>
+      </section>
+      {dialog !== undefined && <CategoryDialog entry={dialog} onClose={() => setDialog(undefined)} onSave={(entry) => { onSave(entry); setDialog(undefined) }} />}
+    </>
+  )
+}
+
+function getCategoryTone(category: string) {
+  if (category === 'Fiksi' || category === 'Novel') return 'purple'
+  if (category === 'Nonfiksi' || category === 'Teknologi') return 'blue'
+  if (category === 'Pendidikan') return 'green'
+  if (category === 'Agama') return 'orange'
+  if (category === 'Sejarah') return 'pink'
+  return 'blue'
+}
+
+function CategoryDialog({ entry, onClose, onSave }: {
+  entry: CatalogEntry | null
+  onClose: () => void
+  onSave: (entry: CatalogEntry) => void
+}) {
+  const [name, setName] = useState(entry?.name ?? '')
+  const [description, setDescription] = useState(entry?.description ?? '')
+  const [active, setActive] = useState(entry?.active !== false)
+  const [error, setError] = useState('')
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!name.trim()) {
+      setError('Nama kategori wajib diisi.')
+      return
+    }
+    onSave({ id: entry?.id ?? 0, name: name.trim(), description: description.trim(), active })
+  }
+
+  return (
+    <div className="dialog-backdrop category-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="category-dialog" role="dialog" aria-modal="true" aria-labelledby="category-dialog-title">
+        <header className="category-dialog-header">
+          <span className="category-dialog-heading-icon"><LayoutDashboard size={26} /></span>
+          <div><h2 id="category-dialog-title">{entry ? 'Edit Kategori Buku' : 'Tambah Kategori Buku'}</h2><p>Kelompokkan buku berdasarkan jenis atau bidangnya.</p></div>
+          <button type="button" onClick={onClose} aria-label="Tutup dialog"><X size={22} /></button>
+        </header>
+        <form className="category-dialog-form" onSubmit={submit}>
+          <aside className="category-dialog-aside">
+            <div className="category-books-illustration" aria-hidden="true">
+              <span className="category-art-sparkle">✦</span>
+              <span className="category-art-leaf leaf-one" />
+              <span className="category-art-leaf leaf-two" />
+              <span className="category-art-stack"><i /><i /><i /></span>
+              <span className="category-art-book"><BookOpen size={54} /></span>
+            </div>
+            <div className="category-dialog-info"><span><Info size={18} /></span><div><strong>Informasi</strong><p>Kategori membantu Anda mengelompokkan koleksi buku agar lebih terorganisir.</p></div></div>
+          </aside>
+          <div className="category-dialog-fields">
+            <label><span>Nama Kategori <b>*</b></span><span className="category-dialog-input"><Bookmark size={19} /><input required value={name} onChange={(event) => { setName(event.target.value); setError('') }} placeholder="Masukkan nama kategori..." /></span></label>
+            <label><span>Deskripsi Kategori</span><span className="category-dialog-input category-description-input"><FileText size={19} /><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder="Jelaskan deskripsi kategori (opsional)..." /></span></label>
+            <div className="category-active-control">
+              <span>Status</span>
+              <div><button type="button" role="switch" aria-label="Status kategori" aria-checked={active} className={`category-toggle ${active ? 'active' : ''}`} onClick={() => setActive((current) => !current)}><i /></button><strong>{active ? 'Aktif' : 'Nonaktif'}</strong></div>
+              <small>Kategori ini {active ? 'dapat' : 'tidak dapat'} digunakan untuk menambahkan buku.</small>
+            </div>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <div className="category-dialog-actions"><button type="button" className="secondary-action" onClick={onClose}><X size={17} /> Batal</button><button type="submit" className="primary-action"><Save size={17} /> Simpan Kategori</button></div>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function CompactFilterDropdown({ id, ariaLabel, value, options, triggerIcon: TriggerIcon, className = '', onChange }: {
+  id: string
+  ariaLabel: string
+  value: string
+  options: CompactFilterOption[]
+  triggerIcon: LucideIcon
+  className?: string
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const selected = options.find((option) => option.value === value) ?? options[0]
+
+  return (
+    <div className={`books-filter custom-books-filter ${className} ${open ? 'is-open' : ''}`} onBlur={(event) => {
+      const nextTarget = event.relatedTarget
+      if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setOpen(false)
+    }} onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false) }}>
+      <button type="button" className="books-filter-trigger" aria-label={`${ariaLabel}, saat ini ${selected.label}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen((current) => !current)}>
+          <TriggerIcon size={20} /><span>{selected.label}</span><ChevronDown size={17} className={open ? 'is-rotated' : ''} />
+      </button>
+      {open && <div className="books-filter-menu" id={id} role="listbox" aria-label={`Pilih ${ariaLabel.toLocaleLowerCase('id')}`}>
+          {options.map((option) => {
+            const Icon = option.icon
+            return <button type="button" role="option" aria-selected={value === option.value} className={value === option.value ? 'selected' : ''} key={option.value} onClick={() => { onChange(option.value); setOpen(false) }}><Icon size={20} aria-hidden="true" /><span>{option.label}</span></button>
+          })}
+      </div>}
+    </div>
+  )
+}
+
+function BookPreviewDialog({ book, onClose }: { book: Book; onClose: () => void }) {
+  return (
+    <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="book-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="book-preview-title">
+        <button type="button" className="preview-close" onClick={onClose} aria-label="Tutup preview"><X size={19} /></button>
+        <div className={`preview-cover ${book.category.toLocaleLowerCase('id').replaceAll(' ', '-')}`}><BookOpen size={42} /></div>
+        <span className="book-category-tag">{book.category}</span>
+        <h2 id="book-preview-title">{book.title}</h2>
+        <p className="preview-author">oleh {book.author}</p>
+        <div className="preview-metadata">
+          <div><span>Tahun terbit</span><strong>{book.year}</strong></div>
+          <div><span>Lokasi rak</span><strong>Rak {book.shelf}</strong></div>
+          <div><span>Jumlah eksemplar</span><strong>{book.copies} buku</strong></div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function DeleteConfirmDialog({ target, onClose, onConfirm }: { target: DeleteTarget; onClose: () => void; onConfirm: () => void }) {
+  const noun = target.kind === 'book'
+    ? 'buku'
+    : target.kind === 'member'
+      ? 'anggota'
+    : target.kind === 'categories'
+      ? 'kategori'
+      : target.kind === 'authors'
+        ? 'penulis'
+        : target.kind === 'genres'
+          ? 'genre'
+          : target.kind === 'shelves'
+            ? 'rak'
+            : 'eksemplar'
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="delete-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirm-title" aria-describedby="delete-confirm-description">
+        <span className="delete-confirm-icon"><Trash2 size={23} /></span>
+        <h2 id="delete-confirm-title">Konfirmasi Hapus</h2>
+        <p id="delete-confirm-description">Apakah Anda yakin ingin menghapus {noun} <strong>“{target.name}”</strong>? Tindakan ini tidak dapat dibatalkan.</p>
+        <div className="delete-confirm-actions">
+          <button type="button" className="secondary-action" onClick={onClose}>Batal</button>
+          <button type="button" className="delete-confirm-submit" onClick={onConfirm}><Trash2 size={15} /> Ya, Hapus</button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function BookDialog({ book, categories, genres, shelves, onClose, onSave }: {
+  book: Book | null
+  categories: CatalogEntry[]
+  genres: CatalogEntry[]
+  shelves: CatalogEntry[]
+  onClose: () => void
+  onSave: (book: Book) => void
+}) {
+  const defaultCategory = categories.find((item) => item.name === 'Novel' && item.active !== false)?.name
+    ?? categories.find((item) => item.active !== false)?.name
+    ?? ''
+  const availableCategories = categories.filter((item) => item.active !== false)
   const [title, setTitle] = useState(book?.title ?? '')
   const [author, setAuthor] = useState(book?.author ?? '')
-  const [category, setCategory] = useState(book?.category ?? 'Novel')
+  const [category, setCategory] = useState(book?.category ?? defaultCategory)
   const [year, setYear] = useState(String(book?.year ?? 2026))
   const [shelf, setShelf] = useState(book?.shelf ?? '')
   const [copies, setCopies] = useState(String(book?.copies ?? 1))
+  const [genre, setGenre] = useState(book?.genre ?? '')
+  const [publisher, setPublisher] = useState(book?.publisher ?? '')
+  const [description, setDescription] = useState(book?.description ?? '')
+  const [language, setLanguage] = useState(book?.language ?? 'Bahasa Indonesia')
+  const [cover, setCover] = useState(book?.cover ?? '')
   const [error, setError] = useState('')
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!title.trim() || !author.trim() || !shelf.trim()) {
-      setError('Judul, penulis, dan lokasi rak wajib diisi.')
+  function chooseCover(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Sampul harus berupa file gambar.')
+      event.target.value = ''
       return
     }
-    onSave({ id: book?.id ?? 0, title: title.trim(), author: author.trim(), category, year: Number(year), shelf: shelf.trim(), copies: Number(copies) })
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Ukuran gambar maksimal 2 MB.')
+      event.target.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCover(reader.result)
+        setError('')
+      }
+    }
+    reader.onerror = () => setError('Gambar sampul tidak dapat dibaca. Coba pilih file lain.')
+    reader.readAsDataURL(file)
   }
-  return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="data-dialog" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title"><div className="dialog-heading"><div><span className="content-eyebrow">MANAJEMEN KOLEKSI</span><h2 id="book-dialog-title">{book ? 'Edit data buku' : 'Tambah buku baru'}</h2></div><button type="button" onClick={onClose} aria-label="Tutup dialog"><X size={20} /></button></div><form onSubmit={submit} className="dialog-form"><label>Judul buku<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Masukkan judul buku" /></label><label>Penulis<input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Nama penulis" /></label><div className="dialog-grid"><label>Kategori<select value={category} onChange={(event) => setCategory(event.target.value)}><option>Novel</option><option>Biografi</option><option>Sejarah</option><option>Teknologi</option><option>Pendidikan</option></select></label><label>Tahun terbit<input type="number" value={year} onChange={(event) => setYear(event.target.value)} /></label><label>Lokasi rak<input value={shelf} onChange={(event) => setShelf(event.target.value)} placeholder="A-01" /></label><label>Jumlah eksemplar<input type="number" min="1" value={copies} onChange={(event) => setCopies(event.target.value)} /></label></div>{error && <p className="form-error">{error}</p>}<div className="dialog-actions"><button type="button" className="secondary-action" onClick={onClose}>Batal</button><button type="submit" className="primary-action"><Check size={16} /> Simpan buku</button></div></form></section></div>
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!title.trim() || !author.trim() || !shelf.trim() || !year || !copies || Number(copies) < 1) {
+      setError('Lengkapi semua informasi wajib dan pastikan jumlah eksemplar minimal 1.')
+      return
+    }
+    onSave({
+      id: book?.id ?? 0,
+      title: title.trim(),
+      author: author.trim(),
+      category,
+      year: Number(year),
+      shelf: shelf.trim(),
+      copies: Number(copies),
+      genre: genre.trim(),
+      publisher: publisher.trim(),
+      description: description.trim(),
+      language,
+      cover,
+    })
+  }
+  return (
+    <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="data-dialog book-data-dialog" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title">
+        <div className="book-dialog-heading">
+          <span className="book-dialog-icon"><BookOpen size={25} /></span>
+          <div><h2 id="book-dialog-title">{book ? 'Edit Data Buku' : 'Tambah Data Buku'}</h2><p>{book ? 'Perbarui informasi buku di bawah ini.' : 'Lengkapi informasi buku di bawah ini.'}</p></div>
+          <button type="button" onClick={onClose} aria-label="Tutup dialog"><X size={21} /></button>
+        </div>
+        <form onSubmit={submit} className="book-dialog-form">
+          <div className="book-form-layout">
+            <label className="book-cover-field">
+              <span>Sampul Buku</span>
+              <input type="file" accept="image/png,image/jpeg,image/jpg" onChange={chooseCover} aria-label="Unggah sampul buku" />
+              <span className={`book-cover-dropzone ${cover ? 'has-cover' : ''}`}>
+                {cover ? <img src={cover} alt="Pratinjau sampul buku" /> : <><ImagePlus size={48} /><strong>Klik untuk upload gambar</strong><small>atau drag &amp; drop</small><small>(PNG, JPG, JPEG · Maks 2MB)</small></>}
+              </span>
+            </label>
+            <div className="book-form-fields">
+              <label><span>Judul Buku <b>*</b></span><input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Masukkan judul buku" /></label>
+              <label><span>Penulis <b>*</b></span><input required type="text" value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Masukkan nama penulis" /></label>
+              <label><span>Kategori <b>*</b></span><span className="book-select-wrap"><LayoutDashboard size={17} /><select required value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Pilih kategori buku</option>{category && !availableCategories.some((item) => item.name === category) && <option value={category}>{category}</option>}{availableCategories.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></span></label>
+              <label>Genre<span className="book-select-wrap"><Music2 size={17} /><select value={genre} onChange={(event) => setGenre(event.target.value)}><option value="">Pilih genre (opsional)</option>{genre && !genres.some((item) => item.name === genre) && <option value={genre}>{genre}</option>}{genres.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}</select></span></label>
+              <label><span>Tahun Terbit <b>*</b></span><span className="book-input-icon"><CalendarDays size={17} /><input required type="number" min="1" max="9999" value={year} onChange={(event) => setYear(event.target.value)} placeholder="Contoh: 2024" /></span></label>
+              <label>Penerbit<span className="book-input-icon"><Landmark size={17} /><input value={publisher} onChange={(event) => setPublisher(event.target.value)} placeholder="Masukkan nama penerbit" /></span></label>
+              <label className="book-description-field">Deskripsi<span className="book-input-icon"><FileText size={17} /><textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Tulis deskripsi buku..." rows={2} /></span></label>
+            </div>
+          </div>
+          <div className="book-form-footer-grid">
+            <label><span>Lokasi Rak <b>*</b></span><span className="book-select-wrap"><MapPin size={17} /><select required value={shelf} onChange={(event) => setShelf(event.target.value)}><option value="">Pilih lokasi rak</option>{shelf && !shelves.some((item) => item.code === shelf) && <option value={shelf}>Rak {shelf}</option>}{shelves.map((item) => <option key={item.id} value={item.code}>{item.code} · {item.name}</option>)}</select></span></label>
+            <label><span>Jumlah Eksemplar <b>*</b></span><span className="book-input-icon"><Layers3 size={17} /><input required type="number" min="1" value={copies} onChange={(event) => setCopies(event.target.value)} placeholder="Masukkan jumlah" /></span></label>
+            <label>Bahasa<span className="book-select-wrap"><Globe2 size={17} /><select value={language} onChange={(event) => setLanguage(event.target.value)}><option>Bahasa Indonesia</option><option>Inggris</option><option>Arab</option><option>Lainnya</option></select></span></label>
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="book-form-note"><Info size={19} /><div><strong>Informasi Penting</strong><span>Pastikan data yang Anda masukkan sudah benar agar mudah ditemukan oleh anggota.</span></div></div>
+          <div className="dialog-actions book-dialog-actions"><button type="button" className="secondary-action" onClick={onClose}><X size={16} /> Batal</button><button type="submit" className="primary-action"><Save size={16} /> Simpan Data</button></div>
+        </form>
+      </section>
+    </div>
+  )
 }
 
-function CopiesPage({ copies, books, setCopies }: { copies: Copy[]; books: Book[]; setCopies: React.Dispatch<React.SetStateAction<Copy[]>> }) {
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Salinan fisik buku</h2><p>Atur kondisi dan ketersediaan setiap eksemplar.</p></div><span className="section-icon"><BookCopy size={20} /></span></div><PageToolbar count={copies.length} /><div className="table-scroll"><table><thead><tr><th>KODE EKSEMPLAR</th><th>JUDUL BUKU</th><th>KONDISI</th><th>STATUS</th><th>UBAH STATUS</th></tr></thead><tbody>{copies.map((copy) => <tr key={copy.id}><td><strong className="copy-code">{copy.code}</strong></td><td>{books.find((book) => book.id === copy.bookId)?.title ?? 'Buku dihapus'}</td><td>{copy.condition}</td><td><StatusBadge status={copy.status} /></td><td><select className="inline-select" value={copy.status} onChange={(event) => setCopies((current) => current.map((item) => item.id === copy.id ? { ...item, status: event.target.value as Copy['status'] } : item))}><option>Tersedia</option><option>Dipinjam</option><option>Perawatan</option></select></td></tr>)}</tbody></table></div></section>
+function CatalogPage({ kind, entries, books, onSave, onDelete }: {
+  kind: CatalogKind
+  entries: CatalogEntry[]
+  books: Book[]
+  onSave: (kind: CatalogKind, entry: CatalogEntry) => void
+  onDelete: (kind: CatalogKind, entry: CatalogEntry) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [dialog, setDialog] = useState<CatalogEntry | null | undefined>(undefined)
+  const pageSize = 5
+  const labels: Record<CatalogKind, { title: string; add: string; singular: string; icon: LucideIcon }> = {
+    categories: { title: 'Kategori Buku', add: 'Tambah Kategori', singular: 'kategori', icon: Tags },
+    authors: { title: 'Data Penulis', add: 'Tambah Penulis', singular: 'penulis', icon: UserRound },
+    genres: { title: 'Genre Buku', add: 'Tambah Genre', singular: 'genre', icon: Music2 },
+    shelves: { title: 'Data Rak', add: 'Tambah Rak', singular: 'rak', icon: MapPin },
+  }
+  const config = labels[kind]
+  const isShelf = kind === 'shelves'
+  const normalizedQuery = query.trim().toLocaleLowerCase('id')
+  const filtered = entries.filter((entry) => `${entry.name} ${entry.description ?? ''} ${entry.code ?? ''} ${entry.location ?? ''}`.toLocaleLowerCase('id').includes(normalizedQuery))
+  const bookCount = (entry: CatalogEntry) => books.filter((book) => {
+    if (kind === 'categories') return book.category === entry.name
+    if (kind === 'authors') return book.author === entry.name
+    if (kind === 'genres') return book.genre === entry.name
+    return book.shelf === entry.code
+  }).length
+  const totalLinkedBooks = entries.reduce((total, entry) => total + bookCount(entry), 0)
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const pageNumbers = pageCount <= 5
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : Array.from(new Set([1, currentPage - 1, currentPage, currentPage + 1, pageCount])).filter((number) => number > 0 && number <= pageCount).sort((a, b) => a - b)
+  const stats = isShelf ? [
+    { title: 'Total Rak', value: entries.length, icon: MapPin, tone: 'blue' },
+    { title: 'Total Kapasitas', value: entries.reduce((total, entry) => total + (entry.capacity ?? 0), 0), icon: Layers3, tone: 'purple' },
+    { title: 'Buku Tersimpan', value: totalLinkedBooks, icon: BookOpen, tone: 'green' },
+  ] : [
+    { title: 'Total Genre', value: entries.length, icon: Music2, tone: 'blue' },
+    { title: 'Genre Digunakan', value: entries.filter((entry) => bookCount(entry) > 0).length, icon: CheckCircle2, tone: 'purple' },
+    { title: 'Buku Terhubung', value: totalLinkedBooks, icon: BookOpen, tone: 'green' },
+  ]
+
+  return (
+    <>
+      <section className="category-management-page">
+        <div className="category-stats-grid">
+          {stats.map(({ title, value, icon: StatIcon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><StatIcon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
+        </div>
+        <section className="panel category-management-panel">
+          <div className="category-management-toolbar">
+            <label className="category-management-search"><Search size={19} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder={`Cari ${isShelf ? 'kode atau nama rak' : 'nama genre'}...`} aria-label={`Cari ${isShelf ? 'kode atau nama rak' : 'nama genre'}`} /></label>
+            <button type="button" className="category-reset-button" onClick={() => { setQuery(''); setPage(1) }}><RefreshCw size={17} /> Reset</button>
+            <button type="button" className="primary-action category-add-button" onClick={() => setDialog(null)}><Plus size={18} /> {config.add}</button>
+          </div>
+          <div className="table-scroll category-management-table-scroll">
+            <table className={`category-management-table mobile-card-table ${isShelf ? 'catalog-shelf-table' : ''}`}>
+              {isShelf ? (
+                <thead><tr><th>No</th><th>Kode Rak</th><th>Nama Rak</th><th>Lokasi</th><th>Kapasitas</th><th>Jumlah Buku</th><th>Aksi</th></tr></thead>
+              ) : kind === 'authors' ? (
+                <thead><tr><th>Nama penulis</th><th>Negara</th><th>Jumlah buku</th><th>Aksi</th></tr></thead>
+              ) : (
+                <thead><tr><th>No</th><th colSpan={2}>Nama Genre</th><th>Deskripsi</th><th>Jumlah Buku</th><th>Aksi</th></tr></thead>
+              )}
+              <tbody>
+                {visible.map((entry, index) => {
+                  const tone = getCategoryTone(entry.name)
+                  return (
+                    <tr key={entry.id}>
+                      {isShelf ? <>
+                        <td data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
+                        <td data-label="Kode Rak"><strong className="catalog-row-code">{entry.code}</strong></td>
+                        <td data-label="Nama Rak"><span className="catalog-row-label"><span className={`category-row-icon ${tone}`}><MapPin size={18} /></span><strong className="category-row-name">{entry.name}</strong></span></td>
+                        <td data-label="Lokasi">{entry.location || '—'}</td>
+                        <td data-label="Kapasitas">{entry.capacity ? `${entry.capacity} buku` : '—'}</td>
+                        <td className="category-book-total" data-label="Jumlah Buku">{bookCount(entry)}</td>
+                      </> : kind === 'authors' ? <>
+                        <td data-label="Nama Penulis"><strong>{entry.name}</strong></td>
+                        <td data-label="Negara">{entry.country || '—'}</td>
+                        <td className="category-book-total" data-label="Jumlah Buku">{bookCount(entry)}</td>
+                      </> : <>
+                        <td data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
+                        <td data-label=""><span className={`category-row-icon ${tone}`}><Music2 size={18} /></span></td>
+                        <td data-label="Nama Genre"><strong className="category-row-name">{entry.name}</strong></td>
+                        <td className="category-row-description" data-label="Deskripsi">{entry.description || '—'}</td>
+                        <td className="category-book-total" data-label="Jumlah Buku">{bookCount(entry)}</td>
+                      </>}
+                      <td data-label="Aksi"><span className="catalog-row-actions"><button type="button" className="book-row-action edit" onClick={() => setDialog(entry)} aria-label={`Edit ${config.singular} ${entry.name}`}><Pencil size={15} /></button><button type="button" className="book-row-action delete" onClick={() => onDelete(kind, entry)} aria-label={`Hapus ${config.singular} ${entry.name}`}><Trash2 size={15} /></button></span></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            {filtered.length === 0 && <EmptyState title={`${config.title} tidak ditemukan`} message={query ? 'Coba ubah kata pencarian.' : `Tambahkan ${config.singular} untuk mulai mengelola koleksi.`} />}
+          </div>
+          <footer className="books-pagination category-management-pagination">
+            <span>Menampilkan {filtered.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filtered.length)} dari {filtered.length} data</span>
+            <nav aria-label={`Halaman daftar ${config.singular}`}>
+              <button type="button" aria-label={`Halaman ${config.singular} sebelumnya`} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={17} /></button>
+              {pageNumbers.map((number) => <span className="pagination-item" key={number}><button type="button" className={currentPage === number ? 'active' : ''} aria-current={currentPage === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button></span>)}
+              <button type="button" aria-label={`Halaman ${config.singular} berikutnya`} disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight size={17} /></button>
+            </nav>
+          </footer>
+        </section>
+      </section>
+      {dialog !== undefined && <CatalogDialog kind={kind} entry={dialog} onClose={() => setDialog(undefined)} onSave={(entry) => {
+        onSave(kind, entry)
+        if (!entry.id) {
+          setQuery('')
+          setPage(Math.ceil((entries.length + 1) / pageSize))
+        }
+        setDialog(undefined)
+      }} />}
+    </>
+  )
 }
 
-function MembersPage({ members, search, onSearch, onAdd, onStatus }: { members: Member[]; search: string; onSearch: (value: string) => void; onAdd: (member: Omit<Member, 'id' | 'status'>) => void; onStatus: (id: number, status: Member['status']) => void }) {
+function CatalogDialog({ kind, entry, onClose, onSave }: {
+  kind: CatalogKind
+  entry: CatalogEntry | null
+  onClose: () => void
+  onSave: (entry: CatalogEntry) => void
+}) {
+  const [name, setName] = useState(entry?.name ?? '')
+  const [description, setDescription] = useState(entry?.description ?? '')
+  const [country, setCountry] = useState(entry?.country ?? '')
+  const [birthDate, setBirthDate] = useState(entry?.birthDate ?? '')
+  const [photo, setPhoto] = useState(entry?.photo ?? '')
+  const [code, setCode] = useState(entry?.code ?? '')
+  const [location, setLocation] = useState(entry?.location ?? '')
+  const [capacity, setCapacity] = useState(entry?.capacity ? String(entry.capacity) : '')
+  const [error, setError] = useState('')
+  const labels: Record<CatalogKind, { title: string; noun: string; icon: LucideIcon }> = {
+    categories: { title: 'Kategori Buku', noun: 'kategori', icon: Tags },
+    authors: { title: 'Penulis', noun: 'penulis', icon: UserRound },
+    genres: { title: 'Genre Buku', noun: 'genre', icon: Music2 },
+    shelves: { title: 'Rak', noun: 'rak', icon: MapPin },
+  }
+  const config = labels[kind]
+  const Icon = config.icon
+
+  function choosePhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) {
+      setError('Pilih file gambar dengan ukuran maksimal 2 MB.')
+      event.target.value = ''
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPhoto(reader.result)
+        setError('')
+      }
+    }
+    reader.onerror = () => setError('Foto penulis tidak dapat dibaca. Coba pilih file lain.')
+    reader.readAsDataURL(file)
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!name.trim() || (kind === 'shelves' && !code.trim())) {
+      setError(kind === 'shelves' ? 'Nama dan kode rak wajib diisi.' : `Nama ${config.noun} wajib diisi.`)
+      return
+    }
+    onSave({
+      id: entry?.id ?? 0,
+      name: name.trim(),
+      description: description.trim(),
+      country: country.trim(),
+      birthDate,
+      photo,
+      code: code.trim(),
+      location: location.trim(),
+      capacity: capacity ? Number(capacity) : undefined,
+    })
+  }
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="data-dialog catalog-dialog" role="dialog" aria-modal="true" aria-labelledby="catalog-dialog-title">
+        <div className="dialog-heading">
+          <div className="catalog-dialog-title"><span><Icon size={20} /></span><div><h2 id="catalog-dialog-title">{entry ? 'Edit' : 'Tambah'} {config.title}</h2><p>Lengkapi informasi {config.noun} di bawah ini.</p></div></div>
+          <button type="button" onClick={onClose} aria-label="Tutup dialog"><X size={19} /></button>
+        </div>
+        <form className="catalog-dialog-form" onSubmit={submit}>
+          {kind === 'shelves' && <label><span>Kode rak <b>*</b></span><input required value={code} onChange={(event) => setCode(event.target.value)} placeholder="Contoh: A-01" /></label>}
+          <label><span>{kind === 'shelves' ? 'Nama rak' : kind === 'authors' ? 'Nama penulis' : `Nama ${config.noun}`} <b>*</b></span><input required value={name} onChange={(event) => setName(event.target.value)} placeholder={`Masukkan nama ${config.noun}`} /></label>
+          {kind === 'authors' && <>
+            <label>Biografi<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder="Tulis biografi singkat penulis..." /></label>
+            <div className="catalog-dialog-grid"><label>Negara asal<input value={country} onChange={(event) => setCountry(event.target.value)} placeholder="Contoh: Indonesia" /></label><label>Tanggal lahir<input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} /></label></div>
+            <label>Foto penulis<input type="file" accept="image/*" onChange={choosePhoto} />{photo && <img className="catalog-photo-preview" src={photo} alt="Pratinjau foto penulis" />}</label>
+          </>}
+          {kind === 'shelves' && <>
+            <div className="catalog-dialog-grid"><label>Lokasi rak<input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Contoh: Lantai 1" /></label><label>Kapasitas rak<input type="number" min="0" value={capacity} onChange={(event) => setCapacity(event.target.value)} placeholder="Contoh: 50" /></label></div>
+            <label>Keterangan<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder="Tambahkan keterangan rak..." /></label>
+          </>}
+          {(kind === 'categories' || kind === 'genres') && <label>Deskripsi {config.noun}<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder={`Tulis deskripsi ${config.noun}...`} /></label>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="dialog-actions"><button type="button" className="secondary-action" onClick={onClose}>Batal</button><button type="submit" className="primary-action"><Save size={15} /> Simpan</button></div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function CopiesPage({ copies, books, setCopies, onDelete }: {
+  copies: Copy[]
+  books: Book[]
+  setCopies: React.Dispatch<React.SetStateAction<Copy[]>>
+  onDelete: (copy: Copy) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [bookFilter, setBookFilter] = useState('all')
+  const [shelfFilter, setShelfFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [appliedFilters, setAppliedFilters] = useState({ book: 'all', shelf: 'all', status: 'all' })
+  const [page, setPage] = useState(1)
+  const [editingCopy, setEditingCopy] = useState<Copy | null>(null)
+  const pageSize = 5
+  const shelfOptions = Array.from(new Set(copies.map((copy) => books.find((book) => book.id === copy.bookId)?.shelf).filter((shelf): shelf is string => Boolean(shelf))))
+  const bookFilterOptions: CompactFilterOption[] = [
+    { value: 'all', label: 'Semua Buku', icon: BookOpen },
+    ...books.map((book) => ({ value: String(book.id), label: book.title, icon: getCategoryIcon(book.category) })),
+  ]
+  const shelfFilterOptions: CompactFilterOption[] = [
+    { value: 'all', label: 'Semua Rak', icon: LibraryBig },
+    ...shelfOptions.map((shelf) => ({ value: shelf, label: `Rak ${shelf}`, icon: LibraryBig })),
+  ]
+  const statusFilterOptions: CompactFilterOption[] = [
+    { value: 'all', label: 'Semua Status', icon: CircleDot },
+    { value: 'Tersedia', label: 'Tersedia', icon: CheckCircle2 },
+    { value: 'Dipinjam', label: 'Dipinjam', icon: BookCopy },
+    { value: 'Perawatan', label: 'Perawatan', icon: Settings },
+  ]
+  const filteredCopies = copies.filter((copy) => {
+    const book = books.find((item) => item.id === copy.bookId)
+    const matchesText = `${copy.code} ${book?.title ?? 'Buku dihapus'} ${book?.shelf ?? ''}`.toLocaleLowerCase('id').includes(query.toLocaleLowerCase('id'))
+    return matchesText
+      && (appliedFilters.book === 'all' || String(copy.bookId) === appliedFilters.book)
+      && (appliedFilters.shelf === 'all' || book?.shelf === appliedFilters.shelf)
+      && (appliedFilters.status === 'all' || copy.status === appliedFilters.status)
+  })
+  const pageCount = Math.max(1, Math.ceil(filteredCopies.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const visibleCopies = filteredCopies.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const pageNumbers = pageCount <= 5
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : Array.from(new Set([1, currentPage - 1, currentPage, currentPage + 1, pageCount])).filter((number) => number > 0 && number <= pageCount).sort((a, b) => a - b)
+
+  function applyFilters() {
+    setAppliedFilters({ book: bookFilter, shelf: shelfFilter, status: statusFilter })
+    setPage(1)
+  }
+
+  const copyStats = [
+    { title: 'Total Eksemplar', value: copies.length, icon: BookCopy, tone: 'blue' },
+    { title: 'Tersedia', value: copies.filter((copy) => copy.status === 'Tersedia').length, icon: CheckCircle2, tone: 'green' },
+    { title: 'Dipinjam', value: copies.filter((copy) => copy.status === 'Dipinjam').length, icon: Clock3, tone: 'purple' },
+    { title: 'Rusak', value: copies.filter((copy) => copy.condition.toLocaleLowerCase('id').includes('rusak')).length, icon: AlertTriangle, tone: 'orange' },
+  ]
+
+  return (
+    <>
+      <div className="copies-stat-grid copies-stat-grid-top">
+        {copyStats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`copies-stat-card ${tone}`}><span className={`copies-stat-icon ${tone}`}><Icon size={20} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
+      </div>
+      <section className="panel copies-panel">
+        <div className="copies-toolbar">
+          <label className="copies-search"><Search size={19} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Cari kode eksemplar, judul buku, atau rak..." aria-label="Cari kode eksemplar, judul buku, atau rak" /></label>
+          <CompactFilterDropdown id="copies-book-filter" className="copies-filter-dropdown" ariaLabel="Filter berdasarkan buku" value={bookFilter} options={bookFilterOptions} triggerIcon={BookOpen} onChange={setBookFilter} />
+          <CompactFilterDropdown id="copies-shelf-filter" className="copies-filter-dropdown" ariaLabel="Filter berdasarkan rak" value={shelfFilter} options={shelfFilterOptions} triggerIcon={LibraryBig} onChange={setShelfFilter} />
+          <CompactFilterDropdown id="copies-status-filter" className="copies-filter-dropdown copies-status-filter" ariaLabel="Filter berdasarkan status" value={statusFilter} options={statusFilterOptions} triggerIcon={CircleDot} onChange={setStatusFilter} />
+          <button type="button" className="primary-action copies-apply-filter" onClick={applyFilters}><Filter size={17} /> Filter</button>
+        </div>
+        <div className="copies-table-scroll">
+          <table className="copies-table mobile-card-table">
+            <thead><tr><th>No</th><th>Kode Eksemplar</th><th>Judul Buku</th><th>Rak</th><th>Status</th><th>Kondisi</th><th>Aksi</th></tr></thead>
+            <tbody>{visibleCopies.map((copy, index) => {
+              const book = books.find((item) => item.id === copy.bookId)
+              const conditionWarning = copy.condition.toLocaleLowerCase('id').includes('perawatan') || copy.condition.toLocaleLowerCase('id').includes('rusak')
+              return (
+                <tr key={copy.id}>
+                  <td data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
+                  <td data-label="Kode Eksemplar"><strong className="copies-code">{copy.code}</strong></td>
+                  <td data-label="Judul Buku"><span className="copies-book-cell">{book?.cover ? <img src={book.cover} alt="" /> : <i><BookOpen size={17} /></i>}<strong>{book?.title ?? 'Buku dihapus'}</strong></span></td>
+                  <td data-label="Rak">{book ? book.shelf : '—'}</td>
+                  <td data-label="Status"><span className={`copy-status-badge ${copy.status === 'Dipinjam' ? 'borrowed' : copy.status === 'Perawatan' ? 'maintenance' : 'available'}`}><i />{copy.status}</span></td>
+                  <td data-label="Kondisi"><span className={`copy-condition-badge ${conditionWarning ? 'warning' : ''}`}>{copy.condition}</span></td>
+                  <td data-label="Aksi"><span className="copy-row-actions"><button type="button" className="edit" aria-label={`Edit ${copy.code}`} onClick={() => setEditingCopy(copy)}><Pencil size={16} /></button><button type="button" className="delete" aria-label={`Hapus ${copy.code}`} onClick={() => onDelete(copy)}><Trash2 size={16} /></button></span></td>
+                </tr>
+              )
+            })}</tbody>
+          </table>
+          {filteredCopies.length === 0 && <EmptyState title="Eksemplar tidak ditemukan" message="Ubah kata pencarian atau filter yang dipilih." />}
+        </div>
+        <footer className="books-pagination copies-pagination">
+          <span>Menampilkan {filteredCopies.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filteredCopies.length)} dari {filteredCopies.length} data</span>
+          <nav aria-label="Halaman daftar eksemplar">
+            <button type="button" aria-label="Halaman sebelumnya" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={17} /></button>
+            {pageNumbers.map((number, index) => <span className="pagination-item" key={number}>{pageCount > 5 && index > 0 && number - pageNumbers[index - 1] > 1 && <i>…</i>}<button type="button" className={currentPage === number ? 'active' : ''} aria-current={currentPage === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button></span>)}
+            <button type="button" aria-label="Halaman berikutnya" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight size={17} /></button>
+          </nav>
+        </footer>
+      </section>
+      {editingCopy && <CopyEditDialog copy={editingCopy} books={books} onClose={() => setEditingCopy(null)} onSave={(updated) => { setCopies((current) => current.map((item) => item.id === updated.id ? updated : item)); setEditingCopy(null) }} />}
+    </>
+  )
+}
+
+function CopyEditDialog({ copy, books, onClose, onSave }: {
+  copy: Copy
+  books: Book[]
+  onClose: () => void
+  onSave: (copy: Copy) => void
+}) {
+  const [code, setCode] = useState(copy.code)
+  const [bookId, setBookId] = useState(String(copy.bookId))
+  const [status, setStatus] = useState<Copy['status']>(copy.status)
+  const [condition, setCondition] = useState(copy.condition)
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onSave({ ...copy, code: code.trim(), bookId: Number(bookId), status, condition })
+  }
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="data-dialog copy-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="copy-edit-title">
+        <div className="dialog-heading"><div><span className="content-eyebrow">MANAJEMEN KOLEKSI</span><h2 id="copy-edit-title">Edit Data Eksemplar</h2></div><button type="button" onClick={onClose} aria-label="Tutup dialog"><X size={20} /></button></div>
+        <form className="dialog-form" onSubmit={submit}>
+          <label>Kode eksemplar<input required value={code} onChange={(event) => setCode(event.target.value)} aria-label="Kode eksemplar" /></label>
+          <label>Judul buku<select required value={bookId} onChange={(event) => setBookId(event.target.value)} aria-label="Judul buku">{books.map((book) => <option key={book.id} value={book.id}>{book.title}</option>)}</select></label>
+          <div className="dialog-grid">
+            <label>Status<select value={status} onChange={(event) => setStatus(event.target.value as Copy['status'])}><option value="Tersedia">Tersedia</option><option value="Dipinjam">Dipinjam</option><option value="Perawatan">Perawatan</option></select></label>
+            <label>Kondisi<select value={condition} onChange={(event) => setCondition(event.target.value)}>{Array.from(new Set(['Baik', 'Perlu Perawatan', 'Rusak', condition])).map((item) => <option key={item}>{item}</option>)}</select></label>
+          </div>
+          <div className="dialog-actions"><button type="button" className="secondary-action" onClick={onClose}>Batal</button><button type="submit" className="primary-action"><Check size={15} /> Simpan Perubahan</button></div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function MembersPage({ members, search, onSearch, onAdd, onDelete }: {
+  members: Member[]
+  search: string
+  onSearch: (value: string) => void
+  onAdd: (member: Omit<Member, 'id' | 'status'>) => void
+  onDelete: (member: Member) => void
+}) {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [number, setNumber] = useState('')
   const [type, setType] = useState<Member['type']>('Siswa')
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Direktori anggota</h2><p>Kelola akun siswa, staf, dan anggota eksternal.</p></div><span className="section-icon"><UsersRound size={20} /></span></div><PageToolbar count={members.length} action={() => setAdding(!adding)} actionLabel={adding ? 'Tutup formulir' : 'Tambah anggota'} search={search} onSearch={onSearch} /><div className={`inline-add-form ${adding ? 'visible' : ''}`}><label>Nama<input value={name} onChange={(event) => setName(event.target.value)} /></label><label>Email<input value={email} onChange={(event) => setEmail(event.target.value)} /></label><label>Nomor / Kelas<input value={number} onChange={(event) => setNumber(event.target.value)} /></label><label>Jenis<select value={type} onChange={(event) => setType(event.target.value as Member['type'])}><option>Siswa</option><option>Staf</option><option>Eksternal</option></select></label><button type="button" className="primary-action" onClick={() => { if (name.trim() && email.includes('@') && number.trim()) { onAdd({ name: name.trim(), email: email.trim(), number: number.trim(), type }); setName(''); setEmail(''); setNumber(''); setAdding(false) } }}>Simpan anggota</button></div><div className="table-scroll"><table><thead><tr><th>NAMA ANGGOTA</th><th>JENIS</th><th>NO. ANGGOTA / KELAS</th><th>STATUS</th><th>AKSI</th></tr></thead><tbody>{members.map((member) => <tr key={member.id}><td><span className="member-cell"><i>{member.name.split(' ').map((word) => word[0]).join('').slice(0, 2)}</i><span><strong>{member.name}</strong><small>{member.email}</small></span></span></td><td>{member.type}</td><td>{member.number}</td><td><StatusBadge status={member.status} /></td><td><select className="inline-select" value={member.status} onChange={(event) => onStatus(member.id, event.target.value as Member['status'])}><option>Aktif</option><option>Menunggu</option><option>Ditolak</option></select></td></tr>)}</tbody></table>{members.length === 0 && <EmptyState title="Anggota tidak ditemukan" message="Coba ubah kata pencarian." />}</div></section>
+  const [page, setPage] = useState(1)
+  const [addedPending, setAddedPending] = useState(false)
+  const pageSize = 5
+  const pageCount = Math.max(1, Math.ceil(members.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const visible = members.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const pageNumbers = pageCount <= 5
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : Array.from(new Set([1, currentPage - 1, currentPage, currentPage + 1, pageCount])).filter((number) => number > 0 && number <= pageCount).sort((a, b) => a - b)
+  const stats = [
+    { title: 'Anggota Aktif', value: members.length, icon: UsersRound, tone: 'blue' },
+    { title: 'Siswa', value: members.filter((member) => member.type === 'Siswa').length, icon: GraduationCap, tone: 'purple' },
+    { title: 'Staf & Eksternal', value: members.filter((member) => member.type !== 'Siswa').length, icon: UserCheck, tone: 'green' },
+  ]
+
+  function submitMember(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onAdd({ name: name.trim(), email: email.trim(), number: number.trim(), type })
+    setName('')
+    setEmail('')
+    setNumber('')
+    setType('Siswa')
+    setAdding(false)
+    setAddedPending(true)
+  }
+
+  return (
+    <section className="category-management-page">
+      <div className="category-stats-grid">
+        {stats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><Icon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
+      </div>
+      <section className="panel category-management-panel">
+        <div className="category-management-toolbar">
+          <label className="category-management-search"><Search size={19} /><input value={search} onChange={(event) => { onSearch(event.target.value); setPage(1) }} placeholder="Cari nama, email, atau nomor anggota..." aria-label="Cari anggota" /></label>
+          <button type="button" className="category-reset-button" onClick={() => { onSearch(''); setPage(1) }}><RefreshCw size={17} /> Reset</button>
+          <button type="button" className="primary-action category-add-button" onClick={() => setAdding((current) => !current)}><Plus size={18} /> {adding ? 'Tutup Formulir' : 'Tambah Anggota'}</button>
+        </div>
+        {addedPending && <p className="member-pending-notice" role="status">Pendaftaran baru masuk ke Verifikasi Anggota. Anggota akan tampil di sini setelah disetujui.</p>}
+        {adding && <form className="member-add-form" onSubmit={submitMember}>
+          <div className="member-add-form-heading"><strong>Tambah pendaftaran anggota</strong><span>Anggota baru akan menunggu persetujuan pustakawan.</span></div>
+          <div className="member-add-form-fields">
+            <label>Nama lengkap<input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Masukkan nama lengkap" /></label>
+            <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nama@email.com" /></label>
+            <label>Nomor anggota / kelas<input required value={number} onChange={(event) => setNumber(event.target.value)} placeholder="Contoh: XI RPL 1" /></label>
+            <label>Jenis anggota<select value={type} onChange={(event) => setType(event.target.value as Member['type'])}><option>Siswa</option><option>Staf</option><option>Eksternal</option></select></label>
+          </div>
+          <div className="member-add-form-actions"><button type="button" className="secondary-action" onClick={() => setAdding(false)}>Batal</button><button type="submit" className="primary-action"><Plus size={16} /> Kirim ke Verifikasi</button></div>
+        </form>}
+        <div className="table-scroll category-management-table-scroll">
+          <table className="category-management-table member-management-table mobile-card-table">
+            <thead><tr><th>No</th><th>Anggota</th><th>Jenis</th><th>No. Anggota / Kelas</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>{visible.map((member, index) => <tr key={member.id}>
+              <td data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
+              <td data-label="Anggota"><span className="member-name-cell"><i>{member.name.split(' ').map((word) => word[0]).join('').slice(0, 2)}</i><span><strong>{member.name}</strong><small>{member.email}</small></span></span></td>
+              <td data-label="Jenis">{member.type}</td>
+              <td data-label="No. Anggota / Kelas">{member.number}</td>
+              <td data-label="Status"><span className="member-status-pill active"><i />Disetujui</span></td>
+              <td data-label="Aksi"><button type="button" className="book-row-action delete" onClick={() => onDelete(member)} aria-label={`Hapus anggota ${member.name}`}><Trash2 size={15} /></button></td>
+            </tr>)}</tbody>
+          </table>
+          {members.length === 0 && <EmptyState title={search ? 'Anggota tidak ditemukan' : 'Belum ada anggota disetujui'} message={search ? 'Coba ubah kata pencarian.' : 'Pendaftar akan tampil di sini setelah disetujui melalui menu Verifikasi Anggota.'} />}
+        </div>
+        <footer className="books-pagination category-management-pagination">
+          <span>Menampilkan {members.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, members.length)} dari {members.length} data</span>
+          <nav aria-label="Halaman daftar anggota">
+            <button type="button" aria-label="Halaman anggota sebelumnya" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={17} /></button>
+            {pageNumbers.map((number) => <span className="pagination-item" key={number}><button type="button" className={currentPage === number ? 'active' : ''} aria-current={currentPage === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button></span>)}
+            <button type="button" aria-label="Halaman anggota berikutnya" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight size={17} /></button>
+          </nav>
+        </footer>
+      </section>
+    </section>
+  )
 }
 
-function VerificationPage({ members, onStatus }: { members: Member[]; onStatus: (id: number, status: Member['status']) => void }) {
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Pendaftaran menunggu persetujuan</h2><p>Periksa data pendaftar sebelum memberi akses anggota.</p></div><span className="section-icon"><UserCheck size={20} /></span></div><PageToolbar count={members.length} /><div className="verification-list">{members.map((member) => <article className="verification-card" key={member.id}><span className="verification-avatar">{member.name.split(' ').map((word) => word[0]).join('').slice(0, 2)}</span><div className="verification-copy"><strong>{member.name}</strong><span>{member.email}</span><small>{member.type} · {member.number}</small></div><StatusBadge status={member.status} /><div className="verification-actions"><button type="button" className="approve-button" onClick={() => onStatus(member.id, 'Aktif')}><Check size={15} /> Setujui</button><button type="button" className="reject-button" onClick={() => onStatus(member.id, 'Ditolak')}><X size={15} /> Tolak</button></div></article>)}{members.length === 0 && <EmptyState title="Semua pendaftaran sudah diproses" message="Pendaftar baru akan tampil di sini." />}</div></section>
+function VerificationPage({ members, onStatus, onDelete }: {
+  members: Member[]
+  onStatus: (id: number, status: Member['status']) => void
+  onDelete: (member: Member) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<'Semua' | 'Menunggu' | 'Ditolak'>('Semua')
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+  const reviewable = members.filter((member) => member.status !== 'Aktif')
+  const normalizedQuery = query.trim().toLocaleLowerCase('id')
+  const filtered = reviewable.filter((member) => (filter === 'Semua' || member.status === filter) && `${member.name} ${member.email} ${member.number}`.toLocaleLowerCase('id').includes(normalizedQuery))
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const pageNumbers = pageCount <= 5
+    ? Array.from({ length: pageCount }, (_, index) => index + 1)
+    : Array.from(new Set([1, currentPage - 1, currentPage, currentPage + 1, pageCount])).filter((number) => number > 0 && number <= pageCount).sort((a, b) => a - b)
+  const stats = [
+    { title: 'Menunggu Persetujuan', value: members.filter((member) => member.status === 'Menunggu').length, icon: Clock3, tone: 'orange' },
+    { title: 'Disetujui', value: members.filter((member) => member.status === 'Aktif').length, icon: CheckCircle2, tone: 'green' },
+    { title: 'Ditolak', value: members.filter((member) => member.status === 'Ditolak').length, icon: X, tone: 'purple' },
+  ]
+  const filterOptions: CompactFilterOption[] = [
+    { value: 'Semua', label: 'Semua', icon: UsersRound },
+    { value: 'Menunggu', label: 'Menunggu', icon: Clock3 },
+    { value: 'Ditolak', label: 'Ditolak', icon: X },
+  ]
+
+  return (
+    <section className="category-management-page">
+      <div className="category-stats-grid">
+        {stats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><Icon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
+      </div>
+      <section className="panel category-management-panel">
+        <div className="category-management-toolbar">
+          <label className="category-management-search"><Search size={19} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Cari nama, email, atau nomor anggota..." aria-label="Cari pendaftar" /></label>
+          <button type="button" className="category-reset-button" onClick={() => { setQuery(''); setFilter('Semua'); setPage(1) }}><RefreshCw size={17} /> Reset</button>
+          <CompactFilterDropdown
+            id="verification-status-filter"
+            className="verification-filter-dropdown"
+            ariaLabel="Filter status verifikasi"
+            value={filter}
+            options={filterOptions}
+            triggerIcon={Filter}
+            onChange={(value) => {
+              if (value === 'Semua' || value === 'Menunggu' || value === 'Ditolak') setFilter(value)
+              setPage(1)
+            }}
+          />
+        </div>
+        <div className="table-scroll category-management-table-scroll">
+          <table className="category-management-table member-management-table verification-management-table mobile-card-table">
+            <thead><tr><th>No</th><th>Pendaftar</th><th>Jenis</th><th>No. Anggota / Kelas</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>{visible.map((member, index) => <tr key={member.id}>
+              <td data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
+              <td data-label="Pendaftar"><span className="member-name-cell"><i>{member.name.split(' ').map((word) => word[0]).join('').slice(0, 2)}</i><span><strong>{member.name}</strong><small>{member.email}</small></span></span></td>
+              <td data-label="Jenis">{member.type}</td>
+              <td data-label="No. Anggota / Kelas">{member.number}</td>
+              <td data-label="Status"><span className={`member-status-pill ${member.status === 'Menunggu' ? 'pending' : 'rejected'}`}><i />{member.status}</span></td>
+              <td data-label="Aksi"><span className="member-verification-actions">
+                <button type="button" className="approve-button" onClick={() => onStatus(member.id, 'Aktif')} aria-label={`Setujui ${member.name}`}><Check size={15} /> Setujui</button>
+                {member.status === 'Menunggu'
+                  ? <button type="button" className="reject-button" onClick={() => onStatus(member.id, 'Ditolak')} aria-label={`Tolak ${member.name}`}><X size={15} /> Tolak</button>
+                  : <button type="button" className="book-row-action delete" onClick={() => onDelete(member)} aria-label={`Hapus pendaftar ${member.name}`}><Trash2 size={15} /></button>}
+              </span></td>
+            </tr>)}</tbody>
+          </table>
+          {filtered.length === 0 && <EmptyState title={query ? 'Pendaftar tidak ditemukan' : 'Tidak ada pendaftaran'} message={query ? 'Coba ubah kata pencarian.' : filter === 'Ditolak' ? 'Tidak ada pendaftaran yang ditolak.' : 'Pendaftar baru akan tampil di sini.'} />}
+        </div>
+        <footer className="books-pagination category-management-pagination">
+          <span>Menampilkan {filtered.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filtered.length)} dari {filtered.length} data</span>
+          <nav aria-label="Halaman daftar verifikasi anggota">
+            <button type="button" aria-label="Halaman verifikasi sebelumnya" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={17} /></button>
+            {pageNumbers.map((number) => <span className="pagination-item" key={number}><button type="button" className={currentPage === number ? 'active' : ''} aria-current={currentPage === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button></span>)}
+            <button type="button" aria-label="Halaman verifikasi berikutnya" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><ChevronRight size={17} /></button>
+          </nav>
+        </footer>
+      </section>
+    </section>
+  )
+}
+
+type CirculationStat = {
+  title: string
+  value: number
+  note: string
+  icon: LucideIcon
+  tone: 'blue' | 'purple' | 'green' | 'orange'
+}
+
+function CirculationStats({ stats }: { stats: CirculationStat[] }) {
+  return (
+    <div className="circulation-stats-grid">
+      {stats.map(({ title, value, note, icon: Icon, tone }) => (
+        <article className={`circulation-stat-card ${tone}`} key={title}>
+          <span className="circulation-stat-icon"><Icon size={20} /></span>
+          <div><span>{title}</span><strong>{value.toLocaleString('id')}</strong><small>{note}</small></div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function CirculationMember({ name, detail }: { name: string; detail?: string }) {
+  const initials = name.split(' ').map((word) => word[0]).join('').slice(0, 2)
+  return <span className="circulation-member"><i>{initials}</i><span><strong>{name}</strong>{detail && <small>{detail}</small>}</span></span>
+}
+
+function CirculationBook({ title }: { title: string }) {
+  return <span className="circulation-book"><i><BookOpen size={16} /></i><strong>{title}</strong></span>
+}
+
+function CirculationDate({ children }: { children: string }) {
+  return <span className="circulation-date"><CalendarDays size={14} />{children}</span>
 }
 
 function RequestsPage({ loans, onStatus }: { loans: Loan[]; onStatus: (id: number, status: Loan['status']) => void }) {
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Permintaan peminjaman</h2><p>Setujui atau tolak permintaan pinjam dari anggota.</p></div><span className="section-icon"><BookCopy size={20} /></span></div><PageToolbar count={loans.length} /><div className="request-list">{loans.map((loan) => <article className="request-card" key={loan.id}><span className="request-book-icon"><BookOpen size={20} /></span><div className="request-main"><strong>{loan.title}</strong><span>{loan.name} · {loan.className}</span><small>Diajukan {loan.date} · Rencana kembali {loan.due}</small></div><div className="request-actions"><button type="button" className="approve-button" onClick={() => onStatus(loan.id, 'Dipinjam')}><Check size={15} /> Setujui</button><button type="button" className="reject-button" onClick={() => onStatus(loan.id, 'Ditolak')}><X size={15} /> Tolak</button></div></article>)}{loans.length === 0 && <EmptyState title="Tidak ada pengajuan baru" message="Permintaan peminjaman baru akan tampil di sini." />}</div></section>
+  const stats: CirculationStat[] = [
+    { title: 'Menunggu persetujuan', value: loans.length, note: 'Pengajuan perlu ditinjau', icon: Clock3, tone: 'orange' },
+    { title: 'Anggota mengajukan', value: new Set(loans.map((loan) => loan.name)).size, note: 'Anggota berbeda', icon: UsersRound, tone: 'blue' },
+    { title: 'Judul diajukan', value: new Set(loans.map((loan) => loan.title)).size, note: 'Judul buku berbeda', icon: BookOpen, tone: 'purple' },
+  ]
+
+  return (
+    <div className="circulation-page requests-page">
+      <CirculationStats stats={stats} />
+      <section className="panel data-panel circulation-panel">
+        <div className="section-intro">
+          <div><h2>Pengajuan peminjaman</h2><p>Tinjau permintaan anggota dan tentukan persetujuan peminjaman.</p></div>
+          <span className="section-icon circulation-heading-icon requests"><BookCopy size={20} /></span>
+        </div>
+        <PageToolbar count={loans.length} />
+        <div className="request-list">
+          {loans.map((loan) => (
+            <article className="request-card circulation-request-card" key={loan.id}>
+              <span className="request-book-icon"><BookOpen size={20} /></span>
+              <div className="request-main">
+                <div className="circulation-request-heading"><strong>{loan.title}</strong><span>REQ-{loan.id}</span></div>
+                <CirculationMember name={loan.name} detail={loan.className} />
+                <div className="circulation-request-dates"><CirculationDate>{loan.date}</CirculationDate><span>Rencana kembali</span><CirculationDate>{loan.due}</CirculationDate></div>
+              </div>
+              <div className="request-actions">
+                <button type="button" className="approve-button" onClick={() => onStatus(loan.id, 'Dipinjam')}><Check size={15} /> Setujui</button>
+                <button type="button" className="reject-button" onClick={() => onStatus(loan.id, 'Ditolak')}><X size={15} /> Tolak</button>
+              </div>
+            </article>
+          ))}
+          {loans.length === 0 && <EmptyState title="Tidak ada pengajuan baru" message="Permintaan peminjaman baru akan tampil di sini." />}
+        </div>
+      </section>
+    </div>
+  )
 }
 
 function ActiveLoansPage({ loans, onReturn }: { loans: Loan[]; onReturn: (id: number) => void }) {
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Buku yang sedang dipinjam</h2><p>Pantau tanggal pinjam dan batas waktu pengembalian.</p></div><span className="section-icon"><Clock3 size={20} /></span></div><PageToolbar count={loans.length} /><div className="table-scroll"><table><thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>TANGGAL PINJAM</th><th>JATUH TEMPO</th><th>STATUS</th><th>AKSI</th></tr></thead><tbody>{loans.map((loan) => <tr key={loan.id}><td><span className="table-person"><strong>{loan.name}</strong><small>{loan.className}</small></span></td><td>{loan.title}</td><td>{loan.date}</td><td>{loan.due}</td><td><StatusBadge status="Dipinjam" /></td><td><button type="button" className="return-action" onClick={() => onReturn(loan.id)}><Undo2 size={15} /> Catat kembali</button></td></tr>)}</tbody></table>{loans.length === 0 && <EmptyState title="Tidak ada peminjaman aktif" message="Peminjaman yang disetujui akan muncul di sini." />}</div></section>
+  const stats: CirculationStat[] = [
+    { title: 'Sedang dipinjam', value: loans.length, note: 'Transaksi masih berjalan', icon: BookCopy, tone: 'blue' },
+    { title: 'Peminjam aktif', value: new Set(loans.map((loan) => loan.name)).size, note: 'Anggota berbeda', icon: UsersRound, tone: 'green' },
+    { title: 'Judul dipinjam', value: new Set(loans.map((loan) => loan.title)).size, note: 'Judul buku berbeda', icon: BookOpen, tone: 'purple' },
+  ]
+
+  return (
+    <div className="circulation-page active-loans-page">
+      <CirculationStats stats={stats} />
+      <section className="panel data-panel circulation-panel">
+        <div className="section-intro">
+          <div><h2>Peminjaman aktif</h2><p>Pantau buku yang sedang dipinjam dan catat saat sudah dikembalikan.</p></div>
+          <span className="section-icon circulation-heading-icon active"><Clock3 size={20} /></span>
+        </div>
+        <PageToolbar count={loans.length} />
+        <div className="table-scroll circulation-table-scroll">
+          <table className="circulation-table active-table mobile-card-table">
+            <thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>TANGGAL PINJAM</th><th>JATUH TEMPO</th><th>STATUS</th><th>AKSI</th></tr></thead>
+            <tbody>{loans.map((loan) => (
+              <tr key={loan.id}>
+                <td data-label="Peminjam"><CirculationMember name={loan.name} detail={loan.className} /></td>
+                <td data-label="Judul Buku"><CirculationBook title={loan.title} /></td>
+                <td data-label="Tanggal Pinjam"><CirculationDate>{loan.date}</CirculationDate></td>
+                <td data-label="Jatuh Tempo"><CirculationDate>{loan.due}</CirculationDate></td>
+                <td data-label="Status"><StatusBadge status="Dipinjam" /></td>
+                <td data-label="Aksi"><button type="button" className="return-action" onClick={() => onReturn(loan.id)}><Undo2 size={15} /> Catat kembali</button></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {loans.length === 0 && <EmptyState title="Tidak ada peminjaman aktif" message="Peminjaman yang disetujui akan muncul di sini." />}
+        </div>
+      </section>
+    </div>
+  )
 }
 
 function ReturnsPage({ loans }: { loans: Loan[] }) {
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Catatan pengembalian</h2><p>Daftar buku yang sudah dikembalikan dan siap dipinjam kembali.</p></div><span className="section-icon"><Undo2 size={20} /></span></div><PageToolbar count={loans.length} /><div className="table-scroll"><table><thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>TANGGAL KEMBALI</th><th>STATUS BUKU</th><th>STATUS TRANSAKSI</th></tr></thead><tbody>{loans.map((loan) => <tr key={loan.id}><td>{loan.name}</td><td>{loan.title}</td><td>Baru saja</td><td><StatusBadge status="Tersedia" /></td><td><StatusBadge status="Dikembalikan" /></td></tr>)}</tbody></table>{loans.length === 0 && <EmptyState title="Belum ada pengembalian baru" message="Pengembalian tercatat akan muncul di sini." />}</div></section>
+  const stats: CirculationStat[] = [
+    { title: 'Buku dikembalikan', value: loans.length, note: 'Pengembalian tercatat', icon: Undo2, tone: 'green' },
+    { title: 'Anggota dilayani', value: new Set(loans.map((loan) => loan.name)).size, note: 'Anggota berbeda', icon: UsersRound, tone: 'blue' },
+    { title: 'Judul tersedia', value: new Set(loans.map((loan) => loan.title)).size, note: 'Siap dipinjam kembali', icon: BookOpen, tone: 'orange' },
+  ]
+
+  return (
+    <div className="circulation-page returns-page">
+      <CirculationStats stats={stats} />
+      <section className="panel data-panel circulation-panel">
+        <div className="section-intro">
+          <div><h2>Pengembalian buku</h2><p>Daftar buku yang telah kembali dan siap dipinjam oleh anggota lain.</p></div>
+          <span className="section-icon circulation-heading-icon returns"><Undo2 size={20} /></span>
+        </div>
+        <PageToolbar count={loans.length} />
+        <div className="table-scroll circulation-table-scroll">
+          <table className="circulation-table returns-table mobile-card-table">
+            <thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>TANGGAL KEMBALI</th><th>STATUS BUKU</th><th>STATUS TRANSAKSI</th></tr></thead>
+            <tbody>{loans.map((loan) => (
+              <tr key={loan.id}>
+                <td data-label="Peminjam"><CirculationMember name={loan.name} detail={loan.className} /></td>
+                <td data-label="Judul Buku"><CirculationBook title={loan.title} /></td>
+                <td data-label="Tanggal Kembali"><CirculationDate>Baru saja</CirculationDate></td>
+                <td data-label="Status Buku"><StatusBadge status="Tersedia" /></td>
+                <td data-label="Status Transaksi"><StatusBadge status="Dikembalikan" /></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {loans.length === 0 && <EmptyState title="Belum ada pengembalian baru" message="Pengembalian tercatat akan muncul di sini." />}
+        </div>
+      </section>
+    </div>
+  )
 }
 
 function HistoryPage({ transactions }: { transactions: Transaction[] }) {
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Seluruh transaksi</h2><p>Riwayat aktivitas dan pergerakan koleksi perpustakaan.</p></div><span className="section-icon"><Activity size={20} /></span></div><PageToolbar count={transactions.length} /><div className="table-scroll"><table><thead><tr><th>AKTIVITAS</th><th>ANGGOTA</th><th>ITEM</th><th>WAKTU</th><th>STATUS</th></tr></thead><tbody>{transactions.map((transaction) => <tr key={transaction.id}><td><strong>{transaction.action}</strong></td><td>{transaction.name}</td><td>{transaction.title}</td><td>{transaction.date}</td><td><StatusBadge status={transaction.status} /></td></tr>)}</tbody></table></div></section>
+  const stats: CirculationStat[] = [
+    { title: 'Transaksi tercatat', value: transactions.length, note: 'Seluruh aktivitas', icon: Activity, tone: 'blue' },
+    { title: 'Peminjaman berjalan', value: transactions.filter((item) => item.status === 'Dipinjam').length, note: 'Status masih aktif', icon: BookCopy, tone: 'purple' },
+    { title: 'Transaksi selesai', value: transactions.filter((item) => item.status === 'Selesai').length, note: 'Sudah dituntaskan', icon: CheckCircle2, tone: 'green' },
+  ]
+
+  return (
+    <div className="circulation-page history-page">
+      <CirculationStats stats={stats} />
+      <section className="panel data-panel circulation-panel">
+        <div className="section-intro">
+          <div><h2>Riwayat transaksi</h2><p>Telusuri aktivitas anggota dan pergerakan koleksi perpustakaan.</p></div>
+          <span className="section-icon circulation-heading-icon history"><Activity size={20} /></span>
+        </div>
+        <PageToolbar count={transactions.length} />
+        <div className="table-scroll circulation-table-scroll">
+          <table className="circulation-table history-table mobile-card-table">
+            <thead><tr><th>AKTIVITAS</th><th>ANGGOTA</th><th>ITEM</th><th>WAKTU</th><th>STATUS</th></tr></thead>
+            <tbody>{transactions.map((transaction) => (
+              <tr key={transaction.id}>
+                <td data-label="Aktivitas"><span className={`circulation-activity ${transaction.status === 'Selesai' ? 'complete' : transaction.status === 'Menunggu' ? 'pending' : 'active'}`}><Activity size={14} />{transaction.action}</span></td>
+                <td data-label="Anggota"><CirculationMember name={transaction.name} /></td>
+                <td data-label="Item"><CirculationBook title={transaction.title} /></td>
+                <td data-label="Waktu"><CirculationDate>{transaction.date}</CirculationDate></td>
+                <td data-label="Status"><StatusBadge status={transaction.status} /></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )
 }
 
 function ReportsPage({ books, copies, members, loans, transactions }: { books: Book[]; copies: Copy[]; members: Member[]; loans: Loan[]; transactions: Transaction[] }) {
@@ -570,18 +1778,85 @@ function ReportsPage({ books, copies, members, loans, transactions }: { books: B
     URL.revokeObjectURL(link.href)
   }
   const reportCards = [
-    { title: 'Judul buku', value: books.length, icon: BookOpen },
-    { title: 'Eksemplar tercatat', value: copies.length, icon: BookCopy },
-    { title: 'Anggota aktif', value: members.filter((member) => member.status === 'Aktif').length, icon: UsersRound },
-    { title: 'Peminjaman aktif', value: loans.filter((loan) => loan.status === 'Dipinjam').length, icon: Clock3 },
+    { title: 'Judul buku', value: books.length, icon: BookOpen, tone: 'blue' },
+    { title: 'Eksemplar tercatat', value: copies.length, icon: BookCopy, tone: 'purple' },
+    { title: 'Anggota aktif', value: members.filter((member) => member.status === 'Aktif').length, icon: UsersRound, tone: 'green' },
+    { title: 'Peminjaman aktif', value: loans.filter((loan) => loan.status === 'Dipinjam').length, icon: Clock3, tone: 'orange' },
   ]
-  return <div className="reports-page"><section className="panel reports-summary"><div className="section-intro"><div><h2>Ringkasan perpustakaan</h2><p>Rekap data berdasarkan aktivitas frontend saat ini.</p></div><button type="button" className="primary-action" onClick={exportReport}><ArrowDownToLine size={16} /> Unduh CSV</button></div><div className="report-stats">{reportCards.map(({ title, value, icon: Icon }) => <article key={title}><span><Icon size={19} /></span><strong>{value}</strong><small>{title}</small></article>)}</div></section><section className="panel category-report"><div className="panel-heading"><div><h2><FileBarChart size={19} /> Rekap koleksi per kategori</h2><p>Jumlah judul buku berdasarkan kategori.</p></div></div>{Array.from(new Set(books.map((book) => book.category))).map((category) => { const count = books.filter((book) => book.category === category).length; const percent = books.length ? Math.max(12, Math.round(count / books.length * 100)) : 0; return <div className="category-report-row" key={category}><span>{category}</span><div><i style={{ width: `${percent}%` }} /></div><strong>{count} judul</strong></div> })}</section></div>
+  const categoryRows = Array.from(new Set(books.map((book) => book.category))).map((category) => {
+    const count = books.filter((book) => book.category === category).length
+    const percent = books.length ? Math.max(12, Math.round(count / books.length * 100)) : 0
+    return { category, count, percent, tone: getCategoryTone(category) }
+  })
+
+  return (
+    <div className="reports-page">
+      <section className="panel reports-summary">
+        <div className="section-intro">
+          <div><h2>Ringkasan perpustakaan</h2><p>Rekap data berdasarkan aktivitas frontend saat ini.</p></div>
+          <button type="button" className="primary-action" onClick={exportReport}><ArrowDownToLine size={16} /> Unduh CSV</button>
+        </div>
+        <div className="report-stats">
+          {reportCards.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`report-stat-card ${tone}`}><span><Icon size={20} /></span><strong>{value.toLocaleString('id')}</strong><small>{title}</small></article>)}
+        </div>
+      </section>
+      <section className="panel category-report">
+        <div className="panel-heading"><div><h2><FileBarChart size={19} /> Rekap koleksi per kategori</h2><p>Jumlah judul buku berdasarkan kategori.</p></div></div>
+        {categoryRows.map(({ category, count, percent, tone }) => <div className={`category-report-row ${tone}`} key={category}><span>{category}</span><div><i style={{ width: `${percent}%` }} /></div><strong>{count} judul</strong></div>)}
+      </section>
+    </div>
+  )
 }
 
 function SearchStatsPage({ searches, query, setQuery }: { searches: SearchLog[]; query: string; setQuery: (value: string) => void }) {
-  const filtered = searches.filter((item) => item.term.toLocaleLowerCase('id').includes(query.toLocaleLowerCase('id')))
-  const maxCount = Math.max(...searches.map((item) => item.count), 1)
-  return <section className="panel data-panel"><div className="section-intro"><div><h2>Kata kunci populer</h2><p>Pahami kebutuhan pengunjung dari pencarian katalog buku.</p></div><span className="section-icon"><Search size={20} /></span></div><PageToolbar count={filtered.length} search={query} onSearch={setQuery} /><div className="search-stat-list">{filtered.map((item, index) => <article key={item.term}><span className="search-rank">{String(index + 1).padStart(2, '0')}</span><span className="search-term"><strong>{item.term}</strong><small>{item.result} hasil ditemukan · {item.date}</small></span><div className="search-bar"><i style={{ width: `${Math.max(14, item.count / maxCount * 100)}%` }} /></div><strong className="search-count">{item.count}<small>pencarian</small></strong></article>)}{filtered.length === 0 && <EmptyState title="Pencarian tidak ditemukan" message="Coba kata kunci lain." />}</div></section>
+  const filtered = searches
+    .filter((item) => item.term.toLocaleLowerCase('id').includes(query.trim().toLocaleLowerCase('id')))
+    .sort((a, b) => b.count - a.count)
+  const totalSearches = searches.reduce((total, item) => total + item.count, 0)
+  const averageResults = searches.length
+    ? searches.reduce((total, item) => total + item.result, 0) / searches.length
+    : 0
+  const topSearchCount = Math.max(...searches.map((item) => item.count), 0)
+  const stats = [
+    { title: 'Total Pencarian', value: totalSearches, icon: Search, tone: 'blue' },
+    { title: 'Kata Kunci Tercatat', value: searches.length, icon: Tags, tone: 'purple' },
+    { title: 'Rata-rata Hasil', value: averageResults, icon: BookOpen, tone: 'green' },
+    { title: 'Pencarian Tertinggi', value: topSearchCount, icon: Activity, tone: 'orange' },
+  ]
+  const tones = ['blue', 'purple', 'green', 'orange', 'pink']
+
+  return (
+    <div className="search-statistics-page">
+      <div className="report-stats search-overview-stats">
+        {stats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`report-stat-card ${tone}`}><span><Icon size={20} /></span><strong>{value.toLocaleString('id', { maximumFractionDigits: 1 })}</strong><small>{title}</small></article>)}
+      </div>
+      <section className="panel search-analytics-panel">
+        <div className="search-analytics-heading">
+          <div><h2><Search size={19} /> Tren pencarian populer</h2><p>Frekuensi kata kunci dan jumlah buku yang ditemukan.</p></div>
+          <span className="search-term-count">{filtered.length} kata kunci</span>
+        </div>
+        <div className="search-analytics-toolbar">
+          <label className="category-management-search"><Search size={19} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari kata kunci..." aria-label="Cari kata kunci pencarian" /></label>
+          <button type="button" className="category-reset-button" onClick={() => setQuery('')}><RefreshCw size={17} /> Reset</button>
+        </div>
+        <div className="search-ranking-list">
+          {filtered.map((item, index) => {
+            const tone = tones[index % tones.length]
+            const share = totalSearches ? Math.round(item.count / totalSearches * 100) : 0
+            return (
+              <article className={`search-ranking-row ${tone}`} key={item.term}>
+                <span className="search-ranking-position">{String(index + 1).padStart(2, '0')}</span>
+                <div className="search-ranking-copy"><strong>{item.term}</strong><small>{item.result} hasil ditemukan · {item.date}</small></div>
+                <div className="search-ranking-meter"><div><i style={{ width: `${Math.max(share, item.count ? 3 : 0)}%` }} /></div><small>{share}% dari seluruh pencarian</small></div>
+                <div className="search-ranking-total"><strong>{item.count.toLocaleString('id')}</strong><small>pencarian</small></div>
+              </article>
+            )
+          })}
+          {filtered.length === 0 && <EmptyState title="Pencarian tidak ditemukan" message={query ? 'Coba ubah kata kunci pencarian.' : 'Belum ada data pencarian untuk ditampilkan.'} />}
+        </div>
+      </section>
+    </div>
+  )
 }
 
 function StatusBadge({ status }: { status: string }) {
