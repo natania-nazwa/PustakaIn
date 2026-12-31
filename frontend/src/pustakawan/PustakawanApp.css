@@ -504,6 +504,41 @@
   display: none;
 }
 
+.mobile-topbar-brand {
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 2px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  color: #183361;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mobile-topbar-brand-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  border: 1px solid #ffffff70;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #52a4ff, #2366de);
+  box-shadow: 0 4px 10px #1853a222;
+}
+
+.mobile-topbar-brand > strong {
+  color: #1d3760;
+  font: 800 14px/1 'Manrope', sans-serif;
+  letter-spacing: -.3px;
+}
+
+.mobile-topbar-brand > strong > span {
+  color: #3179d6;
+}
+
 .librarian-content {
   width: min(100%, 1500px);
   margin: 0 auto;
@@ -2346,6 +2381,14 @@
     border-radius: 8px;
     background: #fff;
     cursor: pointer;
+  }
+
+  .librarian-topbar.is-compact {
+    justify-content: space-between;
+  }
+
+  .mobile-topbar-brand {
+    display: inline-flex;
   }
 
   .librarian-global-search {
@@ -7327,6 +7370,13 @@
 
   .copies-table.mobile-card-table tbody tr {
     border-left-color: #9e8bd1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .copies-table.mobile-card-table tbody td[data-label="Kode Eksemplar"],
+  .copies-table.mobile-card-table tbody td[data-label="Judul Buku"],
+  .copies-table.mobile-card-table tbody td[data-label="Aksi"] {
+    grid-column: 1 / -1;
   }
 
   .category-management-table.mobile-card-table tbody tr {
@@ -7490,5 +7540,263 @@
     max-height: calc(100dvh - 24px);
     box-sizing: border-box;
     overflow-y: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  .category-management-toolbar.category-list-toolbar,
+  .category-management-toolbar.genre-list-toolbar,
+  .category-management-toolbar.shelf-list-toolbar,
+  .category-management-toolbar.member-list-toolbar,
+  .category-management-toolbar.verification-list-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .category-list-toolbar .category-management-search,
+  .genre-list-toolbar .category-management-search,
+  .shelf-list-toolbar .category-management-search,
+  .member-list-toolbar .category-management-search,
+  .verification-list-toolbar .category-management-search {
+    width: 100%;
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+
+  .category-list-toolbar .category-reset-button,
+  .category-list-toolbar .category-add-button,
+  .genre-list-toolbar .category-reset-button,
+  .genre-list-toolbar .category-add-button,
+  .shelf-list-toolbar .category-reset-button,
+  .shelf-list-toolbar .category-add-button,
+  .member-list-toolbar .category-reset-button,
+  .member-list-toolbar .category-add-button,
+  .verification-list-toolbar .category-reset-button {
+    width: 100%;
+    min-width: 0;
+    padding-right: 8px;
+    padding-left: 8px;
+    justify-content: center;
+  }
+
+  .verification-list-toolbar .verification-filter-dropdown {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    flex: initial;
+  }
+
+  .verification-list-toolbar .verification-filter-dropdown .books-filter-trigger {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    padding-right: 8px;
+    padding-left: 8px;
+    justify-content: center;
+  }
+
+  .category-management-table.mobile-card-table tbody td[data-label=""] {
+    grid-column: 1;
+    min-height: 49px;
+  }
+
+  .category-management-table.mobile-card-table tbody td[data-label="Nama Kategori"],
+  .category-management-table.mobile-card-table tbody td[data-label="Nama Genre"] {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 680px) {
+  .catalog-shelf-table.mobile-card-table tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .catalog-shelf-table.mobile-card-table tbody td[data-label="Kode Rak"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .catalog-shelf-table.mobile-card-table tbody td[data-label="Nama Rak"] {
+    grid-column: 2 / -1;
+    grid-row: 1;
+  }
+
+  .catalog-shelf-table.mobile-card-table tbody td[data-label="Lokasi"] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .catalog-shelf-table.mobile-card-table tbody td[data-label="Kapasitas"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .catalog-shelf-table.mobile-card-table tbody td[data-label="Jumlah Buku"] {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 680px) {
+  .member-management-table.mobile-card-table:not(.verification-management-table) tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .member-management-table.mobile-card-table:not(.verification-management-table) tbody td[data-label="Anggota"] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .member-management-table.mobile-card-table:not(.verification-management-table) tbody td[data-label="Jenis"] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .member-management-table.mobile-card-table:not(.verification-management-table) tbody td[data-label="No. Anggota / Kelas"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .member-management-table.mobile-card-table:not(.verification-management-table) tbody td[data-label="Status"] {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .verification-management-table.mobile-card-table tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .verification-management-table.mobile-card-table tbody td[data-label="Pendaftar"] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .verification-management-table.mobile-card-table tbody td[data-label="Jenis"] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .verification-management-table.mobile-card-table tbody td[data-label="No. Anggota / Kelas"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .verification-management-table.mobile-card-table tbody td[data-label="Status"] {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 680px) {
+  .circulation-request-card {
+    display: grid;
+    grid-template-columns: 39px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 9px;
+    row-gap: 8px;
+  }
+
+  .circulation-request-card .request-book-icon {
+    width: 39px;
+    height: 39px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .circulation-request-card .request-main {
+    width: auto;
+    min-width: 0;
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .circulation-request-card .request-actions {
+    width: auto;
+    margin: 0;
+    padding-left: 0;
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .circulation-table.active-table.mobile-card-table tbody tr {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Peminjam"] {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Judul Buku"] {
+    grid-column: 4 / -1;
+    grid-row: 1;
+  }
+
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Tanggal Pinjam"] {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Jatuh Tempo"] {
+    grid-column: 3 / 5;
+    grid-row: 2;
+  }
+
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Status"] {
+    grid-column: 5 / -1;
+    grid-row: 2;
+  }
+
+  .circulation-table.active-table.mobile-card-table .circulation-date {
+    max-width: 100%;
+    min-height: 0;
+    padding: 5px 6px;
+    gap: 4px;
+    font-size: 8px;
+    white-space: normal;
+  }
+
+  .search-analytics-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .search-analytics-toolbar .category-management-search,
+  .search-analytics-toolbar .category-reset-button {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .search-analytics-toolbar .category-management-search {
+    grid-column: auto;
+  }
+
+  .search-analytics-toolbar .category-reset-button {
+    justify-content: center;
+  }
+
+  .search-ranking-row {
+    grid-template-columns: 30px minmax(0, 1fr) max-content;
+  }
+
+  .search-ranking-meter {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .search-ranking-total {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .search-ranking-total small {
+    white-space: nowrap;
   }
 }

@@ -481,6 +481,7 @@ export default function PustakawanApp() {
       <main className="librarian-main">
         <header className={`librarian-topbar ${compactTopbar ? 'is-compact' : ''}`}>
           <button type="button" className="mobile-menu-button" onClick={() => setMobileSidebar(true)} aria-label="Buka menu"><Menu size={21} /></button>
+          {compactTopbar && <button type="button" className="mobile-topbar-brand" onClick={() => navigate('/pustakawan/dashboard')} aria-label="PustakaIn dashboard"><span className="mobile-topbar-brand-icon"><BookOpen size={18} /></span><strong>Pustaka<span>In</span></strong></button>}
           {!compactTopbar && <>
             <label className="librarian-global-search"><Search size={18} /><input value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Cari anggota..." aria-label="Cari anggota" /><kbd>Ctrl K</kbd></label>
             <div className="topbar-right">
@@ -776,7 +777,7 @@ function CategoriesPage({ entries, books, onSave, onDelete }: {
           {stats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><Icon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
         </div>
         <section className="panel category-management-panel">
-          <div className="category-management-toolbar">
+          <div className="category-management-toolbar category-list-toolbar">
             <label className="category-management-search"><Search size={19} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Cari nama kategori..." aria-label="Cari nama kategori" /></label>
             <button type="button" className="category-reset-button" onClick={() => { setQuery(''); setPage(1) }}><RefreshCw size={17} /> Reset</button>
             <button type="button" className="primary-action category-add-button" onClick={() => setDialog(null)}><Plus size={18} /> Tambah Kategori</button>
@@ -1122,7 +1123,7 @@ function CatalogPage({ kind, entries, books, onSave, onDelete }: {
           {stats.map(({ title, value, icon: StatIcon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><StatIcon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
         </div>
         <section className="panel category-management-panel">
-          <div className="category-management-toolbar">
+          <div className={`category-management-toolbar ${kind === 'genres' ? 'genre-list-toolbar' : kind === 'shelves' ? 'shelf-list-toolbar' : ''}`}>
             <label className="category-management-search"><Search size={19} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder={`Cari ${isShelf ? 'kode atau nama rak' : 'nama genre'}...`} aria-label={`Cari ${isShelf ? 'kode atau nama rak' : 'nama genre'}`} /></label>
             <button type="button" className="category-reset-button" onClick={() => { setQuery(''); setPage(1) }}><RefreshCw size={17} /> Reset</button>
             <button type="button" className="primary-action category-add-button" onClick={() => setDialog(null)}><Plus size={18} /> {config.add}</button>
@@ -1461,7 +1462,7 @@ function MembersPage({ members, search, onSearch, onAdd, onDelete }: {
         {stats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><Icon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
       </div>
       <section className="panel category-management-panel">
-        <div className="category-management-toolbar">
+        <div className="category-management-toolbar member-list-toolbar">
           <label className="category-management-search"><Search size={19} /><input value={search} onChange={(event) => { onSearch(event.target.value); setPage(1) }} placeholder="Cari nama, email, atau nomor anggota..." aria-label="Cari anggota" /></label>
           <button type="button" className="category-reset-button" onClick={() => { onSearch(''); setPage(1) }}><RefreshCw size={17} /> Reset</button>
           <button type="button" className="primary-action category-add-button" onClick={() => setAdding((current) => !current)}><Plus size={18} /> {adding ? 'Tutup Formulir' : 'Tambah Anggota'}</button>
@@ -1486,7 +1487,7 @@ function MembersPage({ members, search, onSearch, onAdd, onDelete }: {
               <td data-label="Jenis">{member.type}</td>
               <td data-label="No. Anggota / Kelas">{member.number}</td>
               <td data-label="Status"><span className="member-status-pill active"><i />Disetujui</span></td>
-              <td data-label="Aksi"><button type="button" className="book-row-action delete" onClick={() => onDelete(member)} aria-label={`Hapus anggota ${member.name}`}><Trash2 size={15} /></button></td>
+              <td data-label="Aksi"><span className="catalog-row-actions"><button type="button" className="book-row-action delete" onClick={() => onDelete(member)} aria-label={`Hapus anggota ${member.name}`}><Trash2 size={15} /></button></span></td>
             </tr>)}</tbody>
           </table>
           {members.length === 0 && <EmptyState title={search ? 'Anggota tidak ditemukan' : 'Belum ada anggota disetujui'} message={search ? 'Coba ubah kata pencarian.' : 'Pendaftar akan tampil di sini setelah disetujui melalui menu Verifikasi Anggota.'} />}
@@ -1539,7 +1540,7 @@ function VerificationPage({ members, onStatus, onDelete }: {
         {stats.map(({ title, value, icon: Icon, tone }) => <article key={title} className={`category-stat-card ${tone}`}><span className={`category-stat-icon ${tone}`}><Icon size={22} /></span><div><span>{title}</span><strong>{value.toLocaleString('id')}</strong></div></article>)}
       </div>
       <section className="panel category-management-panel">
-        <div className="category-management-toolbar">
+        <div className="category-management-toolbar verification-list-toolbar">
           <label className="category-management-search"><Search size={19} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Cari nama, email, atau nomor anggota..." aria-label="Cari pendaftar" /></label>
           <button type="button" className="category-reset-button" onClick={() => { setQuery(''); setFilter('Semua'); setPage(1) }}><RefreshCw size={17} /> Reset</button>
           <CompactFilterDropdown
