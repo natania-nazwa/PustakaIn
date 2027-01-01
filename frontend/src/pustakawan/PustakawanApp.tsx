@@ -24,6 +24,7 @@ import {
   Globe2,
   GraduationCap,
   Hourglass,
+  House,
   ImagePlus,
   Info,
   Landmark,
@@ -316,6 +317,7 @@ export default function PustakawanApp() {
   const [bookDialog, setBookDialog] = useState<Book | null | undefined>(undefined)
   const [previewBook, setPreviewBook] = useState<Book | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
   const [searchFilter, setSearchFilter] = useState('')
   const isRegister = location.pathname.endsWith('/register')
@@ -350,7 +352,16 @@ export default function PustakawanApp() {
   function signOut() {
     localStorage.removeItem(authKey)
     setSignedIn(false)
+    setLogoutConfirmOpen(false)
+    setProfileMenuOpen(false)
+    setTopbarMenuOpen(false)
     navigate('/login')
+  }
+
+  function requestSignOut() {
+    setProfileMenuOpen(false)
+    setTopbarMenuOpen(false)
+    setLogoutConfirmOpen(true)
   }
 
   function saveCatalogEntry(kind: CatalogKind, entry: CatalogEntry) {
@@ -467,7 +478,7 @@ export default function PustakawanApp() {
           <div className="librarian-account-wrap">
             {profileMenuOpen && <div className="librarian-account-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => navigate('/pustakawan/profile')}><UserRound size={17} /> Profil Saya</button>
-              <button type="button" role="menuitem" onClick={signOut}><LogOut size={17} /> Keluar</button>
+              <button type="button" role="menuitem" onClick={requestSignOut}><LogOut size={17} /> Keluar</button>
             </div>}
             <button type="button" className={`librarian-account ${profileMenuOpen ? 'is-open' : ''}`} onClick={() => { setTopbarMenuOpen(false); setProfileMenuOpen((open) => !open) }} aria-haspopup="menu" aria-expanded={profileMenuOpen}>
               <span className="librarian-avatar">SN</span>
@@ -479,7 +490,7 @@ export default function PustakawanApp() {
       </aside>
 
       <main className="librarian-main">
-        <header className={`librarian-topbar ${compactTopbar ? 'is-compact' : ''}`}>
+        {activeMenu !== 'profile' && <header className={`librarian-topbar ${compactTopbar ? 'is-compact' : ''}`}>
           <button type="button" className="mobile-menu-button" onClick={() => setMobileSidebar(true)} aria-label="Buka menu"><Menu size={21} /></button>
           {compactTopbar && <button type="button" className="mobile-topbar-brand" onClick={() => navigate('/pustakawan/dashboard')} aria-label="PustakaIn dashboard"><span className="mobile-topbar-brand-icon"><BookOpen size={18} /></span><strong>Pustaka<span>In</span></strong></button>}
           {!compactTopbar && <>
@@ -495,18 +506,18 @@ export default function PustakawanApp() {
                 </button>
                 {topbarMenuOpen && <div className="topbar-account-menu" role="menu">
                   <button type="button" role="menuitem" onClick={() => navigate('/pustakawan/profile')}><UserRound size={16} /> Profil Saya</button>
-                  <button type="button" role="menuitem" onClick={signOut}><LogOut size={16} /> Keluar</button>
+                  <button type="button" role="menuitem" onClick={requestSignOut}><LogOut size={16} /> Keluar</button>
                 </div>}
               </div>
             </div>
           </>}
-        </header>
+        </header>}
 
         <div className="librarian-content">
-          <div className="content-heading">
+          {activeMenu !== 'profile' && <div className="content-heading">
             <div><span className="content-eyebrow">RUANG KERJA PUSTAKAWAN</span><h1>{menuTitles[activeMenu]}</h1><p>Kelola layanan perpustakaan dengan mudah dan efisien.</p></div>
             <span className="today-label">Rabu, 31 Desember 2026</span>
-          </div>
+          </div>}
 
           {activeMenu === 'dashboard' && <Dashboard books={books} members={members} loans={loans} transactions={transactions} navigate={navigate} />}
           {activeMenu === 'books' && <BooksPage books={books} onAdd={() => setBookDialog(null)} onEdit={setBookDialog} onPreview={setPreviewBook} onDelete={(book) => setDeleteTarget({ kind: 'book', id: book.id, name: book.title })} />}
@@ -531,6 +542,7 @@ export default function PustakawanApp() {
       }} />}
       {previewBook && <BookPreviewDialog book={previewBook} onClose={() => setPreviewBook(null)} />}
       {deleteTarget && <DeleteConfirmDialog target={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} />}
+      {logoutConfirmOpen && <LogoutConfirmDialog onClose={() => setLogoutConfirmOpen(false)} onConfirm={signOut} />}
     </div>
   )
 }
@@ -635,20 +647,113 @@ function Dashboard({ books, members, loans, transactions, navigate }: {
 }
 
 function PustakawanProfilePage() {
+  const navigate = useNavigate()
+  const [editOpen, setEditOpen] = useState(false)
+  const [profile, setProfile] = useState({
+    name: 'Siti Nurhaliza',
+    email: 'siti.nurhaliza@pustakain.id',
+    phone: '',
+    address: '',
+  })
+
   return (
-    <section className="panel librarian-profile-panel">
-      <div className="profile-hero">
-        <span className="profile-large-avatar">SN</span>
-        <div><span className="content-eyebrow">PROFIL PUSTAKAWAN</span><h2>Siti Nurhaliza</h2><p>Pengelola layanan dan koleksi PustakaIn</p></div>
-        <StatusBadge status="Aktif" />
+    <>
+      <div className="profile-page-heading">
+        <nav className="profile-breadcrumb" aria-label="Breadcrumb"><House size={14} /> <span>Beranda</span><ChevronRight size={12} /><strong>Profil Pustakawan</strong></nav>
+        <div><div><h1>Profil Pustakawan</h1><p>Kelola informasi dan aktivitas akun Anda sebagai pustakawan.</p></div><button type="button" className="profile-mobile-back" onClick={() => navigate('/pustakawan/dashboard')}><ChevronLeft size={18} /> Kembali</button></div>
       </div>
-      <div className="profile-details">
-        <article><span>Alamat email</span><strong>siti.nurhaliza@pustakain.id</strong></article>
-        <article><span>Peran</span><strong>Pustakawan</strong></article>
-        <article><span>ID petugas</span><strong>PUST-001</strong></article>
-        <article><span>Status akun</span><strong>Akun aktif</strong></article>
+
+      <section className="profile-overview-card">
+        <span className="profile-avatar-wrap"><span className="profile-large-avatar">SN</span><button type="button" aria-label="Ubah foto profil"><ImagePlus size={14} /></button></span>
+        <div className="profile-overview-copy"><h2>{profile.name}</h2><span className="profile-role-badge"><ShieldCheck size={12} /> Pustakawan</span><p>Bersama membangun perpustakaan digital yang lebih baik <SparklesIcon /></p></div>
+        <div className="profile-stat-list">
+          <article><span className="profile-stat-icon blue"><BookOpen size={20} /></span><strong>12.480</strong><small>Total Buku</small></article>
+          <article><span className="profile-stat-icon indigo"><UsersRound size={20} /></span><strong>876</strong><small>Anggota Aktif</small></article>
+          <article><span className="profile-stat-icon amber"><CalendarDays size={20} /></span><strong>342</strong><small>Peminjaman Bulan Ini</small></article>
+        </div>
+        <span className="profile-book-art" aria-hidden="true"><span /><i /></span>
+      </section>
+
+      <div className="profile-content-grid">
+        <section className="profile-info-card">
+          <h3><UserRound size={19} /> Informasi Pribadi</h3>
+          <dl>
+            <div><dt>Nama Lengkap</dt><dd>{profile.name}</dd></div>
+            <div><dt>Peran</dt><dd><span className="profile-role-badge">Pustakawan</span></dd></div>
+            <div><dt>Email</dt><dd>{profile.email}</dd></div>
+            <div><dt>ID Petugas</dt><dd>PUST-001</dd></div>
+            <div><dt>Status Akun</dt><dd><span className="profile-status"><i /> Aktif</span></dd></div>
+          </dl>
+          <button type="button" className="profile-change-button" onClick={() => setEditOpen(true)}><Pencil size={15} /> Ubah Informasi</button>
+        </section>
+
+        <section className="profile-activity-card">
+          <div className="profile-activity-heading"><h3><Activity size={19} /> Aktivitas Terbaru</h3><button type="button">Lihat Semua <ArrowRight size={14} /></button></div>
+          <div className="profile-activity-list">
+            <article><span className="profile-activity-icon blue"><BookOpen size={16} /></span><div><strong>Peminjaman Buku</strong><small>oleh Anggota: Andi Pratama</small></div><time>31 Des 2026 - 14.20</time></article>
+            <article><span className="profile-activity-icon green"><CheckCircle2 size={16} /></span><div><strong>Verifikasi Anggota</strong><small>oleh Siti Nurhaliza</small></div><time>31 Des 2026 - 13.45</time></article>
+            <article><span className="profile-activity-icon blue"><BookOpen size={16} /></span><div><strong>Pengembalian Buku</strong><small>oleh Anggota: Bunga Lestari</small></div><time>30 Des 2026 - 16.10</time></article>
+          </div>
+        </section>
       </div>
-    </section>
+
+      <section className="profile-tips-card"><span><Info size={20} /></span><div><strong>Selamat bekerja, {profile.name.split(' ')[0]}!</strong><p>Terus berkontribusi dalam meningkatkan layanan perpustakaan.</p></div><span className="profile-tips-art" aria-hidden="true"><BookOpen size={64} /></span></section>
+      {editOpen && <EditProfileDialog profile={profile} onClose={() => setEditOpen(false)} onSave={(nextProfile) => { setProfile(nextProfile); setEditOpen(false) }} />}
+    </>
+  )
+}
+
+function SparklesIcon() {
+  return <span className="profile-sparkles" aria-hidden="true">+</span>
+}
+
+function EditProfileDialog({ profile, onClose, onSave }: {
+  profile: { name: string; email: string; phone: string; address: string }
+  onClose: () => void
+  onSave: (profile: { name: string; email: string; phone: string; address: string }) => void
+}) {
+  const [name, setName] = useState(profile.name)
+  const [email, setEmail] = useState(profile.email)
+  const [phone, setPhone] = useState(profile.phone)
+  const [address, setAddress] = useState(profile.address)
+  const [oldPassword, setOldPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+
+  return (
+    <div className="dialog-backdrop profile-edit-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}>
+      <section className="profile-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-profile-title">
+        <div className="profile-edit-header"><h2 id="edit-profile-title">Edit Profil</h2><span>Pustakawan</span></div>
+        <div className="profile-edit-avatar">
+          <span>SN</span>
+          <button type="button"><ImagePlus size={14} /> Ubah Foto Profil</button>
+        </div>
+        <form onSubmit={(event) => {
+          event.preventDefault()
+          if (newPassword && newPassword !== confirmPassword) return
+          onSave({ name: name.trim(), email: email.trim(), phone: phone.trim(), address: address.trim() })
+        }}>
+          <fieldset>
+            <legend>Informasi Pribadi</legend>
+            <label>Nama Lengkap<input required value={name} onChange={(event) => setName(event.target.value)} /></label>
+            <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+            <label>Nomor Telepon<input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Masukkan nomor telepon" /></label>
+            <label>Alamat<textarea value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Masukkan alamat lengkap" rows={3} /></label>
+          </fieldset>
+          <fieldset>
+            <legend>Informasi Pekerjaan</legend>
+            <div className="profile-edit-work-grid"><label>ID Petugas<input value="PUST-001" readOnly /></label><label>Peran<input value="Pustakawan" readOnly /></label></div>
+          </fieldset>
+          <fieldset>
+            <legend>Ubah Kata Sandi</legend>
+            <label>Kata Sandi Lama<input type="password" value={oldPassword} onChange={(event) => setOldPassword(event.target.value)} placeholder="Masukkan kata sandi lama" /></label>
+            <label>Kata Sandi Baru<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Masukkan kata sandi baru" /></label>
+            <label>Konfirmasi Kata Sandi<input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Ulangi kata sandi baru" /></label>
+          </fieldset>
+          <div className="profile-edit-actions"><button type="button" className="profile-edit-cancel" onClick={onClose}>Batal</button><button type="submit" className="profile-edit-submit">Simpan Perubahan</button></div>
+        </form>
+      </section>
+    </div>
   )
 }
 
@@ -927,6 +1032,26 @@ function BookPreviewDialog({ book, onClose }: { book: Book; onClose: () => void 
           <div><span>Tahun terbit</span><strong>{book.year}</strong></div>
           <div><span>Lokasi rak</span><strong>Rak {book.shelf}</strong></div>
           <div><span>Jumlah eksemplar</span><strong>{book.copies} buku</strong></div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function LogoutConfirmDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => void }) {
+  return (
+    <div
+      className="dialog-backdrop"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}
+      onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}
+    >
+      <section className="delete-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="logout-confirm-title" aria-describedby="logout-confirm-description">
+        <span className="delete-confirm-icon"><AlertTriangle size={23} /></span>
+        <h2 id="logout-confirm-title">Konfirmasi Keluar</h2>
+        <p id="logout-confirm-description">Apakah Anda yakin ingin keluar dari halaman pustakawan?</p>
+        <div className="delete-confirm-actions">
+          <button type="button" className="secondary-action" onClick={onClose}>Batal</button>
+          <button type="button" className="delete-confirm-submit" onClick={onConfirm}><LogOut size={15} /> Ya, Keluar</button>
         </div>
       </section>
     </div>
