@@ -283,10 +283,12 @@ const menuTitles: Record<MenuId, string> = {
 }
 
 const authKey = 'pustakain-pustakawan-session'
+const roleKey = 'pustakain-session-role'
 
 function readAuth() {
   try {
     return localStorage.getItem(authKey) === 'signed-in'
+      && localStorage.getItem(roleKey) !== 'pimpinan'
   } catch {
     return false
   }
@@ -343,14 +345,35 @@ export default function PustakawanApp() {
     setTopbarMenuOpen(false)
   }
 
-  function signIn() {
-    localStorage.setItem(authKey, 'signed-in')
-    setSignedIn(true)
-    navigate('/pustakawan/dashboard')
+  function signIn(email: string, password: string, isRegister: boolean) {
+    if (isRegister) {
+      localStorage.setItem(authKey, 'signed-in')
+      localStorage.setItem(roleKey, 'pustakawan')
+      setSignedIn(true)
+      navigate('/pustakawan/dashboard')
+      return null
+    }
+
+    if (password !== 'test1234') return 'Email atau kata sandi tidak sesuai.'
+    if (email === 'pustakain@gmail.com') {
+      localStorage.setItem(authKey, 'signed-in')
+      localStorage.setItem(roleKey, 'pustakawan')
+      setSignedIn(true)
+      navigate('/pustakawan/dashboard')
+      return null
+    }
+    if (email === 'pimpinan@gmail.com') {
+      localStorage.setItem(authKey, 'signed-in')
+      localStorage.setItem(roleKey, 'pimpinan')
+      navigate('/pimpinan/dashboard')
+      return null
+    }
+    return 'Email atau kata sandi tidak sesuai.'
   }
 
   function signOut() {
     localStorage.removeItem(authKey)
+    localStorage.removeItem(roleKey)
     setSignedIn(false)
     setLogoutConfirmOpen(false)
     setProfileMenuOpen(false)
@@ -551,7 +574,7 @@ function BrandMark() {
   return <span className="auth-brand"><span className="auth-brand-icon"><BookOpen size={29} /></span><span className="auth-brand-copy"><strong>Pustaka<span>In</span></strong><small>Tekan, Bicara, Temukan Buku</small></span></span>
 }
 
-function AuthPage({ isRegister, onChangeMode, onSubmit }: { isRegister: boolean; onChangeMode: (register: boolean) => void; onSubmit: () => void }) {
+function AuthPage({ isRegister, onChangeMode, onSubmit }: { isRegister: boolean; onChangeMode: (register: boolean) => void; onSubmit: (email: string, password: string, isRegister: boolean) => string | null }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -567,8 +590,8 @@ function AuthPage({ isRegister, onChangeMode, onSubmit }: { isRegister: boolean;
       setError('Masukkan email yang valid dan kata sandi minimal 6 karakter.')
       return
     }
-    setError('')
-    onSubmit()
+    const submitError = onSubmit(email.trim().toLocaleLowerCase('id'), password, isRegister)
+    setError(submitError ?? '')
   }
   return (
     <main className="auth-screen">
@@ -603,7 +626,7 @@ function AuthPage({ isRegister, onChangeMode, onSubmit }: { isRegister: boolean;
           </form>
           <div className="auth-divider"><span>atau</span></div>
           <button type="button" className="auth-secondary" onClick={() => { setError(''); onChangeMode(!isRegister) }}><LibraryBig size={16} /> {isRegister ? 'Masuk ke akun' : 'Daftar sekarang'}</button>
-          {!isRegister && <p className="auth-demo-note">Demo frontend: email valid, kata sandi minimal 6 karakter.</p>}
+          {!isRegister && <p className="auth-demo-note">Demo pustakawan: pustakain@gmail.com · demo pimpinan: pimpinan@gmail.com · kata sandi: test1234</p>}
           <p className="auth-security"><ShieldCheck size={14} /> Data Anda aman dan hanya disimpan di browser ini.</p>
           </div>
         </div>
