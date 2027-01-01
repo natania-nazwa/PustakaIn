@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -34,6 +34,12 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { readApprovedMembers, subscribeToApprovedMembers } from '../shared/approvedMembers'
+import type { ApprovedMemberRecord } from '../shared/approvedMembers'
+import { getLoanStatus, readLoanRecords, subscribeToLoanRecords } from '../shared/loanRecords'
+import type { LoanRecord } from '../shared/loanRecords'
+import { formatIsoDate, getReturnDelayDays, readReturnRecords, subscribeToReturnRecords } from '../shared/returnRecords'
+import type { ReturnRecord } from '../shared/returnRecords'
 import './PimpinanApp.css'
 
 type LeaderMenuId =
@@ -91,30 +97,10 @@ const collectionBooks = [
   { id: 'filosofi-teras', title: 'Filosofi Teras', author: 'Henry Manampiring', category: 'Filsafat', genre: 'Filsafat', year: '2019', addedYear: '2026', status: 'Dipinjam', cover: 'green', publisher: 'Penerbit Buku Kompas', isbn: '978-602-412-518-6', shelf: 'Rak D1', copies: 5, availableCopies: 4, description: 'Pengantar filsafat Stoisisme dan penerapannya untuk menghadapi keseharian dengan lebih tenang.' },
 ]
 
-type MemberRecord = {
-  name: string
-  email: string
-  number: string
-  type: string
-  className: string
+type MemberRecord = ApprovedMemberRecord & {
   status: string
   registered: string
 }
-
-const memberRows: MemberRecord[] = [
-  { name: 'Budi Santoso', email: 'budi.santoso@sekolah.sch.id', number: 'AGT-2025-001', type: 'Siswa', className: 'XII RPL 2', status: 'Disetujui', registered: '01 September 2025' },
-  { name: 'Siti Aisyah', email: 'siti.aisyah@sekolah.sch.id', number: 'AGT-2025-002', type: 'Siswa', className: 'X RPL 1', status: 'Disetujui', registered: '15 September 2025' },
-  { name: 'Dewi Kartika', email: 'dewi.kartika@sekolah.sch.id', number: 'STF-2025-003', type: 'Staf', className: 'Guru Bahasa', status: 'Aktif', registered: '20 Agustus 2025' },
-  { name: 'Rizky Ramadhan', email: 'rizky.ramadhan@sekolah.sch.id', number: 'AGT-2025-004', type: 'Siswa', className: 'X RPL 1', status: 'Menunggu', registered: '10 Oktober 2025' },
-  { name: 'Nadia Putri', email: 'nadia.putri@sekolah.sch.id', number: 'AGT-2025-005', type: 'Siswa', className: 'XI IPS 1', status: 'Aktif', registered: '05 Oktober 2025' },
-]
-
-const loanRows = [
-  ['Andi Pratama', 'Laskar Pelangi', '29 Des 2026', '06 Jan 2027', 'Dipinjam'],
-  ['Bunga Lestari', 'Bumi Manusia', '28 Des 2026', '04 Jan 2027', 'Dipinjam'],
-  ['Dewi Kartika', 'Atomic Habits', '27 Des 2026', '03 Jan 2027', 'Terlambat'],
-  ['Nadia Putri', 'Laut Bercerita', '26 Des 2026', '02 Jan 2027', 'Dipinjam'],
-]
 
 const activityRows = [
   { title: 'Peminjaman Buku', detail: 'oleh Anggota: Andi Pratama', date: '31 Des 2026 · 14:20', icon: BookOpen, tone: 'blue' },
@@ -376,20 +362,19 @@ function MonitoringPage({ menu, search }: { menu: LeaderMenuId; search: string }
   }
 
   if (menu === 'statistics') {
-    return <><PageHeading title={title} subtitle="Grafik aktivitas dan ringkasan perpustakaan." /><section className="leader-card leader-report-chart"><div className="leader-card-heading"><h2><BarChart3 size={20} /> Peminjaman & Pengembalian</h2><button type="button" className="leader-range">7 Hari Terakhir <ChevronDown size={14} /></button></div><div className="leader-chart-legend"><span><i className="blue-dot" /> Peminjaman</span><span><i className="purple-dot" /> Pengembalian</span></div><Chart range="week" /></section></>
+    return <LeaderStatisticsPage />
   }
 
   if (menu === 'reports') {
-    return <><PageHeading title={title} subtitle="Lihat dan unduh laporan aktivitas perpustakaan." /><div className="leader-report-grid">{['Laporan Koleksi Buku', 'Laporan Keanggotaan', 'Laporan Peminjaman', 'Laporan Pengembalian'].map((report, index) => <article className="leader-card leader-report-tile" key={report}><span><FileText size={21} /></span><div><strong>{report}</strong><small>Periode: Bulan ini · Desember 2026</small></div><button type="button" aria-label={`Unduh ${report}`} onClick={() => window.print()}><ArrowDownToLine size={17} /></button><b>{[12480, 876, 342, 328][index].toLocaleString('id')} data</b></article>)}</div></>
+    return <LeaderReportsPage />
   }
 
   if (menu === 'trends') {
-    const trends = [['Novel remaja', 92], ['Pengembangan diri', 76], ['Sejarah Indonesia', 65], ['Teknologi & komputer', 48], ['Sains populer', 36]]
-    return <><PageHeading title={title} subtitle="Topik dan buku yang paling sering dicari anggota." /><section className="leader-card leader-trends-card">{trends.map(([label, percent], index) => <article key={label}><span>{index + 1}</span><strong>{label}</strong><i><b style={{ width: `${percent}%` }} /></i><small>{Math.round(Number(percent) * 2.4)} pencarian</small></article>)}</section></>
+    return <LeaderTrendsPage />
   }
 
   if (menu === 'recommendations') {
-    return <><PageHeading title={title} subtitle="Usulan koleksi berdasarkan tren pencarian dan aktivitas anggota." /><section className="leader-card leader-recommendations"><article><span><Lightbulb size={20} /></span><div><strong>Perkuat koleksi novel remaja</strong><p>Minat pencarian meningkat 24% bulan ini, sementara koleksi tersedia masih terbatas.</p><small>Prioritas tinggi · 18 judul disarankan</small></div></article><article><span><BookCopy size={20} /></span><div><strong>Tambah buku pengembangan diri</strong><p>Topik ini termasuk tiga kategori paling banyak dicari oleh anggota.</p><small>Prioritas sedang · 12 judul disarankan</small></div></article><article><span><Activity size={20} /></span><div><strong>Perbarui koleksi teknologi</strong><p>Beberapa judul populer sudah terbit edisi terbaru.</p><small>Prioritas sedang · 8 judul disarankan</small></div></article></section></>
+    return <LeaderRecommendationsPage />
   }
 
   if (menu === 'evaluation') return <LeaderEvaluationPage />
@@ -401,38 +386,358 @@ function MonitoringPage({ menu, search }: { menu: LeaderMenuId; search: string }
     return <LeaderMembersPage search={search} />
   }
   if (menu === 'loans') {
-    return <PageTable title={title} subtitle="Pantau status peminjaman dan jatuh tempo buku." headers={['Peminjam', 'Judul Buku', 'Tanggal Pinjam', 'Jatuh Tempo', 'Status']} rows={loanRows} search={search} />
+    return <LoanMonitoringPage search={search} />
   }
   if (menu === 'returns') {
-    const returnRows = [
-      ['Bunga Lestari', 'Bumi Manusia', '30 Des 2026', 'Tepat waktu'],
-      ['Andi Pratama', 'Laskar Pelangi', '29 Des 2026', 'Terlambat 2 hari'],
-      ['Nadia Putri', 'Laut Bercerita', '28 Des 2026', 'Tepat waktu'],
-      ['Dewi Kartika', 'Atomic Habits', '27 Des 2026', 'Terlambat 1 hari'],
-    ]
-    return <PageTable title={title} subtitle="Pantau pengembalian buku dan keterlambatan." headers={['Anggota', 'Judul Buku', 'Tanggal Kembali', 'Keterangan']} rows={returnRows} search={search} />
+    return <LeaderReturnsPage />
   }
 
   return <><PageHeading title={title} subtitle="Ringkasan informasi perpustakaan." /><section className="leader-card leader-empty-state"><BookOpen size={28} /><p>Pilih menu di sidebar untuk melihat informasi.</p></section></>
+}
+
+function LeaderStatisticsPage() {
+  const [members, setMembers] = useState(readApprovedMembers)
+  const [loans, setLoans] = useState<LoanRecord[]>(readLoanRecords)
+  const [returns, setReturns] = useState<ReturnRecord[]>(readReturnRecords)
+
+  useEffect(() => subscribeToApprovedMembers(setMembers), [])
+  useEffect(() => subscribeToLoanRecords(setLoans), [])
+  useEffect(() => subscribeToReturnRecords(setReturns), [])
+
+  const stats = [
+    { title: 'Judul Koleksi', value: collectionBooks.length, note: 'Judul buku terdaftar', icon: BookOpen, tone: 'blue' },
+    { title: 'Anggota Disetujui', value: members.length, note: 'Data anggota terverifikasi', icon: UsersRound, tone: 'purple' },
+    { title: 'Peminjaman Aktif', value: loans.filter((loan) => loan.status === 'Dipinjam').reduce((total, loan) => total + loan.quantity, 0), note: 'Total eksemplar berjalan', icon: BookCopy, tone: 'green' },
+    { title: 'Buku Dikembalikan', value: returns.reduce((total, record) => total + record.quantity, 0), note: 'Total eksemplar tercatat', icon: Undo2, tone: 'orange' },
+  ]
+  const categoryStats = Array.from(new Set(collectionBooks.map((book) => book.category)))
+    .map((category) => ({
+      category,
+      count: collectionBooks.filter((book) => book.category === category).length,
+    }))
+    .sort((a, b) => b.count - a.count)
+  const maxCategoryCount = Math.max(...categoryStats.map((item) => item.count), 1)
+  const loanStatusStats = [
+    { status: 'Menunggu', count: loans.filter((loan) => loan.status === 'Menunggu').length, tone: 'pending' },
+    { status: 'Dipinjam', count: loans.filter((loan) => loan.status === 'Dipinjam' && getLoanStatus(loan) === 'Dipinjam').length, tone: 'active' },
+    { status: 'Terlambat', count: loans.filter((loan) => getLoanStatus(loan) === 'Terlambat').length, tone: 'late' },
+    { status: 'Dikembalikan', count: loans.filter((loan) => loan.status === 'Dikembalikan').length, tone: 'returned' },
+    { status: 'Ditolak', count: loans.filter((loan) => loan.status === 'Ditolak').length, tone: 'rejected' },
+  ]
+  const maxLoanStatusCount = Math.max(...loanStatusStats.map((item) => item.count), 1)
+
+  return (
+    <div className="leader-analytics-page">
+      <PageHeading title="Statistik Perpustakaan" subtitle="Ringkasan koleksi dan aktivitas untuk membantu evaluasi." />
+      <section className="leader-insight-kpis" aria-label="Ringkasan statistik">
+        {stats.map(({ title, value, note, icon: Icon, tone }) => (
+          <article className={`leader-insight-kpi ${tone}`} key={title}>
+            <span><Icon size={20} /></span>
+            <div><small>{title}</small><strong>{value.toLocaleString('id')}</strong><em>{note}</em></div>
+          </article>
+        ))}
+      </section>
+      <div className="leader-analytics-grid">
+        <section className="leader-card leader-analytics-chart">
+          <div className="leader-analytics-card-heading"><div><span className="blue"><Activity size={17} /></span><div><h2>Status Transaksi Peminjaman</h2><p>Persebaran status dari data yang tercatat</p></div></div><span className="leader-analytics-total">{loans.length} transaksi</span></div>
+          <div className="leader-status-graph" aria-label="Grafik status transaksi peminjaman">
+            {loanStatusStats.map(({ status, count, tone }) => (
+              <div className={`leader-status-graph-row ${tone}`} key={status}>
+                <strong>{status}</strong><span><i style={{ width: `${(count / maxLoanStatusCount) * 100}%` }} /></span><small>{count}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="leader-card leader-analytics-categories">
+          <div className="leader-analytics-card-heading"><div><span className="purple"><Tag size={17} /></span><div><h2>Komposisi Koleksi</h2><p>Judul menurut kategori</p></div></div><span className="leader-analytics-total">{collectionBooks.length} judul</span></div>
+          <div className="leader-category-bars">
+            {categoryStats.map(({ category, count }, index) => (
+              <div className="leader-category-bar" key={category}>
+                <div><strong>{category}</strong><small>{count} judul</small></div>
+                <span><i className={`tone-${index % 4}`} style={{ width: `${(count / maxCategoryCount) * 100}%` }} /></span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <p className="leader-analytics-footnote">Ringkasan anggota, peminjaman, dan pengembalian mengikuti data tersimpan di aplikasi.</p>
+    </div>
+  )
+}
+
+type ReportDefinition = {
+  id: string
+  title: string
+  description: string
+  icon: LucideIcon
+  columns: string[]
+  rows: string[][]
+}
+
+function LeaderReportsPage() {
+  const [selectedId, setSelectedId] = useState('loans')
+  const [members, setMembers] = useState(readApprovedMembers)
+  const [loans, setLoans] = useState<LoanRecord[]>(readLoanRecords)
+  const [returns, setReturns] = useState<ReturnRecord[]>(readReturnRecords)
+  useEffect(() => subscribeToApprovedMembers(setMembers), [])
+  useEffect(() => subscribeToLoanRecords(setLoans), [])
+  useEffect(() => subscribeToReturnRecords(setReturns), [])
+
+  const reports: ReportDefinition[] = [
+    {
+      id: 'collection',
+      title: 'Koleksi Buku',
+      description: 'Daftar judul, kategori, dan ketersediaan koleksi.',
+      icon: BookOpen,
+      columns: ['Judul', 'Penulis', 'Kategori', 'Total Eksemplar', 'Tersedia'],
+      rows: collectionBooks.map((book) => [book.title, book.author, book.category, String(book.copies), String(book.availableCopies)]),
+    },
+    {
+      id: 'members',
+      title: 'Keanggotaan',
+      description: 'Anggota yang telah disetujui pustakawan.',
+      icon: UsersRound,
+      columns: ['Nomor Anggota', 'Nama', 'Email', 'Jenis', 'Kelas', 'Tanggal Disetujui'],
+      rows: members.map((member) => [member.number, member.name, member.email, member.type, member.className, formatIsoDate(member.registeredAt)]),
+    },
+    {
+      id: 'loans',
+      title: 'Peminjaman',
+      description: 'Status peminjaman, jumlah buku, dan jatuh tempo.',
+      icon: BookCopy,
+      columns: ['ID', 'Peminjam', 'Judul Buku', 'Jumlah', 'Tanggal Pinjam', 'Jatuh Tempo', 'Status'],
+      rows: loans.map((loan) => [String(loan.id), loan.name, loan.title, String(loan.quantity), formatIsoDate(loan.date), formatIsoDate(loan.due), getLoanStatus(loan)]),
+    },
+    {
+      id: 'returns',
+      title: 'Pengembalian',
+      description: 'Pengembalian buku dan catatan keterlambatan.',
+      icon: Undo2,
+      columns: ['Anggota', 'Judul Buku', 'Jumlah', 'Tanggal Kembali', 'Kondisi Buku', 'Keterangan'],
+      rows: returns.map((record) => [record.memberName, record.bookTitle, String(record.quantity), formatIsoDate(record.returnedAt), record.bookCondition, getReturnDelayDays(record) > 0 ? `Terlambat ${getReturnDelayDays(record)} hari` : 'Tepat waktu']),
+    },
+  ]
+  const selectedReport = reports.find((report) => report.id === selectedId) ?? reports[0]
+
+  return (
+    <div className="leader-reports-page">
+      <PageHeading title="Laporan Perpustakaan" subtitle="Tinjau ringkasan operasional dan unduh data untuk evaluasi." />
+      <section className="leader-report-intro">
+        <span><FileText size={23} /></span>
+        <div><strong>Laporan siap digunakan</strong><p>Pilih jenis laporan untuk melihat pratinjau atau mengunduh salinan CSV.</p></div>
+        <small>{reports.reduce((total, report) => total + report.rows.length, 0).toLocaleString('id')} baris data tersedia</small>
+      </section>
+      <section className="leader-report-grid" aria-label="Jenis laporan">
+        {reports.map((report, index) => {
+          const Icon = report.icon
+          return (
+            <article className={`leader-card leader-report-tile report-tone-${index} ${selectedId === report.id ? 'selected' : ''}`} key={report.id}>
+              <span><Icon size={21} /></span>
+              <div><strong>Laporan {report.title}</strong><small>{report.description}</small></div>
+              <b>{report.rows.length.toLocaleString('id')} baris</b>
+              <div className="leader-report-actions">
+                <button type="button" className="preview" aria-pressed={selectedId === report.id} onClick={() => setSelectedId(report.id)}><Eye size={14} /> Pratinjau</button>
+                <button type="button" className="download" onClick={() => downloadReport(report)}><ArrowDownToLine size={14} /> CSV</button>
+              </div>
+            </article>
+          )
+        })}
+      </section>
+      <section className="leader-card leader-report-preview">
+        <div className="leader-report-preview-heading"><div><span><selectedReport.icon size={18} /></span><div><h2>Pratinjau: Laporan {selectedReport.title}</h2><p>{selectedReport.description}</p></div></div><button type="button" onClick={() => downloadReport(selectedReport)}><ArrowDownToLine size={15} /> Unduh CSV</button></div>
+        <div className="leader-report-preview-scroll">
+          <table><thead><tr>{selectedReport.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>
+            {selectedReport.rows.slice(0, 8).map((row, rowIndex) => <tr key={`${selectedReport.id}-${rowIndex}`}>{row.map((cell, cellIndex) => <td key={`${selectedReport.id}-${rowIndex}-${cellIndex}`}>{cell}</td>)}</tr>)}
+            {!selectedReport.rows.length && <tr><td colSpan={selectedReport.columns.length} className="leader-report-empty">Belum ada data untuk laporan ini.</td></tr>}
+          </tbody></table>
+        </div>
+        {selectedReport.rows.length > 8 && <small className="leader-report-preview-note">Menampilkan 8 dari {selectedReport.rows.length.toLocaleString('id')} baris. Unduh CSV untuk melihat seluruh data.</small>}
+      </section>
+    </div>
+  )
+}
+
+function downloadReport(report: ReportDefinition) {
+  const escapeCsv = (value: string) => {
+    const protectedValue = /^[=+\-@]/.test(value.trim()) ? `'${value}` : value
+    return `"${protectedValue.replace(/"/g, '""')}"`
+  }
+  const content = [report.columns, ...report.rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n')
+  const blob = new Blob([`\uFEFF${content}`], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `laporan-${report.id}.csv`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+const searchTrendRows = [
+  { query: 'Laskar Pelangi', category: 'Novel', count: 126, change: 18 },
+  { query: 'Buku sejarah Indonesia', category: 'Sejarah', count: 94, change: 11 },
+  { query: 'Pemrograman web', category: 'Teknologi', count: 78, change: 8 },
+  { query: 'Novel remaja', category: 'Novel', count: 63, change: 24 },
+  { query: 'Bung Karno', category: 'Biografi', count: 51, change: -3 },
+]
+
+const procurementPlansStorageKey = 'pustakain-procurement-plans'
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string')
+}
+
+function readProcurementPlans(): string[] {
+  const stored = localStorage.getItem(procurementPlansStorageKey)
+  if (stored === null) return []
+
+  const parsed: unknown = JSON.parse(stored)
+  if (!isStringArray(parsed)) {
+    throw new Error('Daftar rencana pengadaan tersimpan memiliki format yang tidak valid.')
+  }
+  return parsed
+}
+
+function LeaderTrendsPage() {
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('Semua Kategori')
+  const categories = ['Semua Kategori', ...Array.from(new Set(searchTrendRows.map((item) => item.category)))]
+  const normalizedQuery = query.trim().toLocaleLowerCase('id')
+  const filtered = searchTrendRows
+    .filter((item) => (category === 'Semua Kategori' || item.category === category)
+      && `${item.query} ${item.category}`.toLocaleLowerCase('id').includes(normalizedQuery))
+    .sort((a, b) => b.count - a.count)
+  const totalSearches = searchTrendRows.reduce((total, item) => total + item.count, 0)
+  const topTrend = [...searchTrendRows].sort((a, b) => b.count - a.count)[0]
+  const maxSearches = Math.max(...searchTrendRows.map((item) => item.count), 1)
+
+  return (
+    <div className="leader-trends-page">
+      <PageHeading title="Tren Pencarian Buku" subtitle="Kenali topik yang paling sering dicari untuk memahami minat baca." />
+      <section className="leader-trend-kpis" aria-label="Ringkasan tren pencarian">
+        <article className="leader-trend-kpi blue"><span><Search size={19} /></span><div><small>Total pencarian</small><strong>{totalSearches.toLocaleString('id')}</strong><em>Gabungan kata kunci</em></div></article>
+        <article className="leader-trend-kpi purple"><span><Tag size={19} /></span><div><small>Kata kunci</small><strong>{searchTrendRows.length}</strong><em>Topik yang tercatat</em></div></article>
+        <article className="leader-trend-kpi green"><span><Activity size={19} /></span><div><small>Paling dicari</small><strong>{topTrend.query}</strong><em>{topTrend.count} pencarian</em></div></article>
+      </section>
+      <section className="leader-card leader-trends-panel">
+        <div className="leader-trends-heading">
+          <div><span><ChartNoAxesCombined size={19} /></span><div><h2>Kata Kunci Populer</h2><p>Gunakan pencarian dan kategori untuk menelusuri minat anggota.</p></div></div>
+          <label className="leader-trend-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari kata kunci..." aria-label="Cari tren pencarian" /></label>
+        </div>
+        <div className="leader-trends-toolbar"><span>{filtered.length} dari {searchTrendRows.length} kata kunci</span><LeaderBooksFilter id="leader-trend-category" label="Kategori" icon={Tag} value={category} options={categories} onChange={setCategory} className="leader-trend-category-filter" /></div>
+        <div className="leader-trend-list">
+          {filtered.map((item, index) => (
+            <article className="leader-trend-row" key={item.query}>
+              <span className={`leader-trend-rank rank-${index + 1}`}>{String(index + 1).padStart(2, '0')}</span>
+              <div className="leader-trend-query"><strong>{item.query}</strong><small>{item.category}</small></div>
+              <div className="leader-trend-meter"><div><i style={{ width: `${(item.count / maxSearches) * 100}%` }} /></div><small>{item.count} pencarian</small></div>
+              <span className={`leader-trend-change ${item.change < 0 ? 'down' : ''}`}>{item.change > 0 ? '+' : ''}{item.change}%</span>
+            </article>
+          ))}
+          {!filtered.length && <div className="leader-report-empty">Tidak ada kata kunci yang cocok. Coba ubah pencarian atau kategori.</div>}
+        </div>
+        <p className="leader-trends-note">Angka tren memakai ringkasan kata kunci contoh yang tersedia pada aplikasi, bukan pencatatan pencarian lintas pengguna secara langsung.</p>
+      </section>
+    </div>
+  )
+}
+
+function LeaderRecommendationsPage() {
+  const [plannedIds, setPlannedIds] = useState<string[]>(readProcurementPlans)
+  const recommendations = [
+    { id: 'novel', title: 'Novel & fiksi populer', category: 'Novel', terms: ['Laskar Pelangi', 'Novel remaja'], targetCopies: 20, tone: 'purple', reason: 'Permintaan kata kunci novel paling tinggi. Penambahan koleksi membantu menjaga ketersediaan judul populer.' },
+    { id: 'history', title: 'Sejarah Indonesia', category: 'Sejarah', terms: ['Buku sejarah Indonesia'], targetCopies: 10, tone: 'blue', reason: 'Topik sejarah sering dicari, sementara koleksi pada kategori ini masih terbatas.' },
+    { id: 'technology', title: 'Teknologi & pemrograman', category: 'Teknologi', terms: ['Pemrograman web'], targetCopies: 8, tone: 'green', reason: 'Pencarian teknologi menunjukkan kebutuhan pembelajaran yang dapat didukung koleksi terbaru.' },
+    { id: 'biography', title: 'Biografi tokoh', category: 'Biografi', terms: ['Bung Karno'], targetCopies: 8, tone: 'orange', reason: 'Minat pada biografi tokoh dapat diperkuat dengan variasi judul dan edisi yang lebih luas.' },
+  ].map((item) => {
+    const searches = searchTrendRows.filter((trend) => item.terms.includes(trend.query)).reduce((total, trend) => total + trend.count, 0)
+    const inStock = collectionBooks
+      .filter((book) => book.category === item.category || book.genre === item.category)
+      .reduce((total, book) => total + book.availableCopies, 0)
+    const suggestedCopies = Math.max(0, item.targetCopies - inStock)
+    return { ...item, searches, inStock, suggestedCopies }
+  }).sort((a, b) => b.searches - a.searches)
+  const plannedCount = plannedIds.length
+  const urgentCount = recommendations.filter((item) => item.searches >= 90 && item.suggestedCopies > 0).length
+
+  function togglePlanned(id: string) {
+    const updatedIds = plannedIds.includes(id)
+      ? plannedIds.filter((item) => item !== id)
+      : [...plannedIds, id]
+    localStorage.setItem(procurementPlansStorageKey, JSON.stringify(updatedIds))
+    setPlannedIds(updatedIds)
+  }
+
+  function downloadRecommendations() {
+    downloadReport({
+      id: 'rekomendasi-pengadaan',
+      title: 'Rekomendasi Pengadaan',
+      description: 'Usulan berdasarkan tren pencarian dan ketersediaan koleksi.',
+      icon: Lightbulb,
+      columns: ['Prioritas', 'Topik', 'Pencarian', 'Stok Tersedia', 'Saran Tambahan', 'Status Rencana'],
+      rows: recommendations.map((item) => [
+        item.searches >= 90 ? 'Tinggi' : 'Sedang',
+        item.title,
+        String(item.searches),
+        String(item.inStock),
+        String(item.suggestedCopies),
+        plannedIds.includes(item.id) ? 'Direncanakan' : 'Belum ditandai',
+      ]),
+    })
+  }
+
+  return (
+    <div className="leader-recommendations-page">
+      <PageHeading title="Rekomendasi Pengadaan" subtitle="Prioritaskan koleksi berdasarkan pencarian dan ketersediaan buku." />
+      <section className="leader-recommendation-summary">
+        <div><span><Lightbulb size={22} /></span><div><small>Rekomendasi prioritas tinggi</small><strong>{urgentCount}</strong><p>Topik dengan permintaan tinggi dan stok terbatas.</p></div></div>
+        <div><span><CheckCircle2 size={21} /></span><div><small>Ditandai untuk rencana</small><strong>{plannedCount}</strong><p>Usulan yang sedang dipertimbangkan pimpinan.</p></div></div>
+        <button type="button" onClick={downloadRecommendations}><ArrowDownToLine size={15} /> Unduh rekomendasi</button>
+      </section>
+      <section className="leader-recommendation-list" aria-label="Daftar rekomendasi pengadaan">
+        {recommendations.map((item, index) => {
+          const isPlanned = plannedIds.includes(item.id)
+          return (
+            <article className={`leader-card leader-recommendation-card ${item.tone}`} key={item.id}>
+              <div className="leader-recommendation-rank">{String(index + 1).padStart(2, '0')}</div>
+              <span className="leader-recommendation-icon"><BookCopy size={20} /></span>
+              <div className="leader-recommendation-copy">
+                <div className="leader-recommendation-title"><div><small>{item.category} · {item.searches} pencarian</small><h2>{item.title}</h2></div><span className={`leader-recommendation-priority ${item.searches >= 90 && item.suggestedCopies > 0 ? 'high' : 'medium'}`}>{item.searches >= 90 && item.suggestedCopies > 0 ? 'Prioritas tinggi' : 'Prioritas sedang'}</span></div>
+                <p>{item.reason}</p>
+                <div className="leader-recommendation-metrics"><span><Search size={14} /><strong>{item.searches}</strong> pencarian terkait</span><span><BookOpen size={14} /><strong>{item.inStock}</strong> tersedia</span><span><ArrowRight size={14} />Saran tambah <strong>{item.suggestedCopies}</strong> eksemplar</span></div>
+              </div>
+              <button type="button" className={`leader-recommendation-action ${isPlanned ? 'planned' : ''}`} aria-pressed={isPlanned} onClick={() => togglePlanned(item.id)}>{isPlanned ? <CheckCircle2 size={15} /> : <ArrowRight size={15} />} {isPlanned ? 'Ditandai' : 'Tandai rencana'}</button>
+            </article>
+          )
+        })}
+      </section>
+      <p className="leader-recommendation-note">Rekomendasi adalah bahan evaluasi pimpinan; keputusan dan pencatatan pengadaan tetap dilakukan melalui operasional perpustakaan.</p>
+    </div>
+  )
 }
 
 function LeaderMembersPage({ search: globalSearch }: { search: string }) {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [memberType, setMemberType] = useState('Semua Jenis')
-  const [status, setStatus] = useState('Semua Status')
+  const [approvedMembers, setApprovedMembers] = useState(readApprovedMembers)
   const [selectedMember, setSelectedMember] = useState<MemberRecord | null>(null)
+  useEffect(() => subscribeToApprovedMembers(setApprovedMembers), [])
+  const memberRows: MemberRecord[] = approvedMembers.map((member) => ({
+    ...member,
+    status: 'Disetujui',
+    registered: formatIsoDate(member.registeredAt),
+  }))
   const search = `${query} ${globalSearch}`.trim().toLocaleLowerCase('id')
   const filteredMembers = memberRows.filter((member) => (
     (memberType === 'Semua Jenis' || member.type === memberType)
-    && (status === 'Semua Status' || member.status === status)
     && `${member.name} ${member.email} ${member.number} ${member.type} ${member.className} ${member.status}`.toLocaleLowerCase('id').includes(search)
   ))
 
   function resetFilters() {
     setQuery('')
     setMemberType('Semua Jenis')
-    setStatus('Semua Status')
   }
 
   return (
@@ -440,15 +745,14 @@ function LeaderMembersPage({ search: globalSearch }: { search: string }) {
       <PageHeading title="Data Anggota" subtitle="Pantau data anggota perpustakaan secara keseluruhan." />
 
       <section className="leader-member-stats" id="leader-member-stats" aria-label="Statistik anggota">
-        <article className="leader-member-stat-card blue"><span><UsersRound size={23} /></span><div><small>Total Anggota</small><strong>248</strong><em>↑ 5% dari bulan lalu</em></div><i><UsersRound size={72} /></i></article>
-        <article className="leader-member-stat-card purple"><span><GraduationCap size={24} /></span><div><small>Siswa</small><strong>200</strong><em>↑ 4% dari bulan lalu</em></div><i><GraduationCap size={74} /></i></article>
-        <article className="leader-member-stat-card green"><span><BriefcaseBusiness size={22} /></span><div><small>Staf &amp; Eksternal</small><strong>48</strong><em>↑ 2% dari bulan lalu</em></div><i><BriefcaseBusiness size={72} /></i></article>
+        <article className="leader-member-stat-card blue"><span><UsersRound size={23} /></span><div><small>Total Anggota Disetujui</small><strong>{memberRows.length}</strong><em>Data dari persetujuan pustakawan</em></div><i><UsersRound size={72} /></i></article>
+        <article className="leader-member-stat-card purple"><span><GraduationCap size={24} /></span><div><small>Siswa</small><strong>{memberRows.filter((member) => member.type === 'Siswa').length}</strong><em>Anggota berstatus disetujui</em></div><i><GraduationCap size={74} /></i></article>
+        <article className="leader-member-stat-card green"><span><BriefcaseBusiness size={22} /></span><div><small>Staf &amp; Eksternal</small><strong>{memberRows.filter((member) => member.type !== 'Siswa').length}</strong><em>Anggota berstatus disetujui</em></div><i><BriefcaseBusiness size={72} /></i></article>
       </section>
 
       <section className="leader-card leader-member-filters" aria-label="Filter anggota">
         <label className="leader-member-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama, email, atau nomor anggota..." aria-label="Cari anggota" /></label>
         <LeaderBooksFilter id="member-type-filter" label="Jenis" icon={UsersRound} value={memberType} options={['Semua Jenis', 'Siswa', 'Staf', 'Eksternal']} onChange={setMemberType} className="member-type-filter" />
-        <LeaderBooksFilter id="member-status-filter" label="Status" icon={CheckCircle2} value={status} options={['Semua Status', 'Disetujui', 'Aktif', 'Menunggu']} onChange={setStatus} className="member-status-filter" />
         <div className="leader-member-filter-actions">
           <button type="button" className="leader-member-reset" onClick={resetFilters}><RotateCcw size={15} /> Reset</button>
           <button type="button" className="leader-member-stat-link" onClick={() => navigate('/pimpinan/member-statistics')}><BarChart3 size={16} /> Lihat Statistik</button>
@@ -466,15 +770,15 @@ function LeaderMembersPage({ search: globalSearch }: { search: string }) {
                 <td><div className="leader-member-name-cell"><span>{member.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><div><strong>{member.name}</strong><small>{member.email}</small></div></div></td>
                 <td><span className={`leader-member-type ${member.type.toLocaleLowerCase('id')}`}>{member.type}</span></td>
                 <td><strong className="leader-member-number">{member.number}</strong><small className="leader-member-class">{member.className}</small></td>
-                <td><span className={`leader-member-status ${member.status === 'Disetujui' ? 'approved' : member.status === 'Aktif' ? 'active' : 'pending'}`}><i />{member.status}</span></td>
+                <td><span className="leader-member-status approved"><i />Disetujui</span></td>
                 <td>{member.registered}</td>
                 <td><button type="button" className="leader-member-detail-button" onClick={() => setSelectedMember(member)}><Eye size={15} /> Detail</button></td>
               </tr>)}
-              {!filteredMembers.length && <tr><td className="leader-no-results" colSpan={7}>Anggota tidak ditemukan. Coba ubah pencarian atau filter.</td></tr>}
+              {!filteredMembers.length && <tr><td className="leader-no-results" colSpan={7}>{memberRows.length ? 'Anggota tidak ditemukan. Coba ubah pencarian atau filter.' : 'Belum ada anggota yang disetujui pustakawan.'}</td></tr>}
             </tbody>
           </table>
         </div>
-        <footer className="leader-member-table-footer"><span>Menampilkan {filteredMembers.length ? `1–${filteredMembers.length}` : '0'} dari {filteredMembers.length === memberRows.length ? '248' : filteredMembers.length} data</span><nav aria-label="Halaman daftar anggota"><button type="button" aria-label="Halaman sebelumnya" disabled><ChevronLeft size={16} /></button><button type="button" className="active" aria-current="page">1</button><button type="button" disabled>2</button><button type="button" disabled>3</button><span>…</span><button type="button" disabled>50</button><button type="button" aria-label="Halaman berikutnya" disabled><ChevronRight size={16} /></button></nav></footer>
+        <footer className="leader-member-table-footer"><span>Menampilkan {filteredMembers.length ? `1–${filteredMembers.length}` : '0'} dari {memberRows.length} anggota disetujui</span></footer>
       </section>
 
       {selectedMember && <div className="leader-member-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedMember(null) }}>
@@ -969,21 +1273,179 @@ function PageHeading({ title, subtitle }: { title: string; subtitle: string }) {
   return <div className="leader-page-heading"><span>RUANG KERJA PIMPINAN</span><h1>{title}</h1><p>{subtitle}</p></div>
 }
 
-function PageTable({ title, subtitle, headers, rows, search }: { title: string; subtitle: string; headers: string[]; rows: string[][]; search: string }) {
-  const filteredRows = rows.filter((row) => row.join(' ').toLocaleLowerCase('id').includes(search.toLocaleLowerCase('id')))
+function LoanMonitoringPage({ search: globalSearch }: { search: string }) {
+  const [query, setQuery] = useState('')
+  const [loanRecords, setLoanRecords] = useState<LoanRecord[]>(readLoanRecords)
+  useEffect(() => subscribeToLoanRecords(setLoanRecords), [])
+  const loans = loanRecords.map((loan) => ({ ...loan, displayStatus: getLoanStatus(loan) }))
+  const search = `${query} ${globalSearch}`.trim().toLocaleLowerCase('id')
+  const filteredLoans = loans.filter((loan) => (
+    `${loan.name} ${loan.className} ${loan.title} ${loan.date} ${loan.due} ${loan.displayStatus} ${loan.quantity} ${formatIsoDate(loan.date)} ${formatIsoDate(loan.due)}`.toLocaleLowerCase('id').includes(search)
+  ))
+  const activeCopies = loanRecords.filter((loan) => loan.status === 'Dipinjam').reduce((total, loan) => total + loan.quantity, 0)
+  const overdueTransactions = loans.filter((loan) => loan.displayStatus === 'Terlambat').length
+  const returnedCopies = loanRecords.filter((loan) => loan.status === 'Dikembalikan').reduce((total, loan) => total + loan.quantity, 0)
+
   return (
-    <>
-      <PageHeading title={title} subtitle={subtitle} />
-      <section className="leader-card leader-table-card">
-        <div className="leader-table-toolbar"><span>{filteredRows.length} data ditampilkan</span><span><Clock3 size={14} /> Data terkini</span></div>
-        <div className="leader-table-scroll"><table><thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>
-          {filteredRows.map((row) => <tr key={row.join('-')}>{row.map((cell, index) => {
-            const isStatus = ['aktif', 'menunggu', 'dipinjam', 'terlambat', 'terlambat 1 hari', 'terlambat 2 hari', 'tersedia', 'tepat waktu'].includes(cell.toLocaleLowerCase('id'))
-            return <td key={`${cell}-${index}`}>{isStatus ? <span className={`leader-status ${cell.toLocaleLowerCase('id').replaceAll(' ', '-')}`}>{cell}</span> : cell}</td>
-          })}</tr>)}
-          {!filteredRows.length && <tr><td className="leader-no-results" colSpan={headers.length}>Data tidak ditemukan.</td></tr>}
-        </tbody></table></div>
+    <div className="leader-loans-page">
+      <PageHeading title="Monitoring Peminjaman" subtitle="Pantau status peminjaman dan jatuh tempo buku." />
+
+      <section className="leader-loan-stats" aria-label="Ringkasan peminjaman">
+        <article className="leader-loan-stat borrowed">
+          <span className="leader-loan-stat-icon"><BookOpen size={21} /></span>
+          <div><small>Sedang Dipinjam</small><strong>{activeCopies.toLocaleString('id')}</strong><span>Total eksemplar aktif</span></div>
+          <i aria-hidden="true"><BookOpen size={66} /></i>
+        </article>
+        <article className="leader-loan-stat overdue">
+          <span className="leader-loan-stat-icon"><AlertTriangle size={21} /></span>
+          <div><small>Terlambat</small><strong>{overdueTransactions.toLocaleString('id')}</strong><span>Transaksi perlu ditindaklanjuti</span></div>
+          <i aria-hidden="true"><Clock3 size={66} /></i>
+        </article>
+        <article className="leader-loan-stat returned">
+          <span className="leader-loan-stat-icon"><CheckCircle2 size={21} /></span>
+          <div><small>Dikembalikan</small><strong>{returnedCopies.toLocaleString('id')}</strong><span>Total eksemplar kembali</span></div>
+          <i aria-hidden="true"><CheckCircle2 size={66} /></i>
+        </article>
       </section>
-    </>
+
+      <section className="leader-card leader-loan-table-card">
+        <header className="leader-loan-table-heading">
+          <div><span><BookCopy size={18} /></span><div><h2>Daftar Peminjaman</h2><p>Data dari Pengajuan Peminjaman dan Peminjaman Aktif pustakawan</p></div></div>
+          <label className="leader-loan-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari peminjam atau buku..." aria-label="Cari peminjaman" /></label>
+        </header>
+        <div className="leader-loan-table-toolbar"><span>{filteredLoans.length} data ditampilkan</span><span><Activity size={14} /> Data terkini</span></div>
+        <div className="leader-loan-table-scroll">
+          <table>
+            <thead><tr><th>Peminjam</th><th>Judul Buku</th><th>Jumlah Buku</th><th>Tanggal Pinjam</th><th>Jatuh Tempo</th><th>Status</th></tr></thead>
+            <tbody>
+              {filteredLoans.map((loan) => <tr key={loan.id}>
+                <td><div className="leader-loan-person"><span>{loan.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><strong>{loan.name}</strong></div></td>
+                <td><strong className="leader-loan-book">{loan.title}</strong></td>
+                <td><span className="leader-loan-quantity">{loan.quantity} buku</span></td>
+                <td>{formatIsoDate(loan.date)}</td>
+                <td>{formatIsoDate(loan.due)}</td>
+                <td><span className={`leader-loan-status ${loan.displayStatus === 'Dipinjam' ? 'borrowed' : loan.displayStatus === 'Terlambat' ? 'overdue' : loan.displayStatus === 'Dikembalikan' ? 'returned' : loan.displayStatus === 'Menunggu' ? 'pending' : 'rejected'}`}><i />{loan.displayStatus}</span></td>
+              </tr>)}
+              {!filteredLoans.length && <tr><td className="leader-loan-empty" colSpan={6}>Peminjaman tidak ditemukan. Coba kata kunci lain.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function LeaderReturnsPage() {
+  const [returnRecords, setReturnRecords] = useState<ReturnRecord[]>(readReturnRecords)
+  const [query, setQuery] = useState('')
+  const [returnDate, setReturnDate] = useState('')
+  const [statusFilter, setStatusFilter] = useState('Semua Keterangan')
+  const [selectedReturn, setSelectedReturn] = useState<ReturnRecord | null>(null)
+
+  useEffect(() => subscribeToReturnRecords(setReturnRecords), [])
+
+  const normalizedQuery = query.trim().toLocaleLowerCase('id')
+  const filteredReturns = returnRecords.filter((record) => {
+    const lateDays = getReturnDelayDays(record)
+    const status = lateDays > 0 ? `Terlambat ${lateDays} hari` : 'Tepat waktu'
+    const matchesSearch = `${record.memberName} ${record.memberId} ${record.className} ${record.bookTitle} ${record.bookCode} ${record.quantity} ${status} ${formatIsoDate(record.returnedAt)}`.toLocaleLowerCase('id').includes(normalizedQuery)
+    const matchesDate = !returnDate || record.returnedAt === returnDate
+    const matchesStatus = statusFilter === 'Semua Keterangan'
+      || (statusFilter === 'Terlambat' ? lateDays > 0 : lateDays === 0)
+    return matchesSearch && matchesDate && matchesStatus
+  })
+
+  const stats = [
+    { title: 'Buku Dikembalikan', value: returnRecords.reduce((total, record) => total + record.quantity, 0), note: 'Total eksemplar', icon: BookCopy, tone: 'returned' },
+    { title: 'Anggota Dilayani', value: new Set(returnRecords.map((record) => record.memberId === '—' ? record.memberName : record.memberId)).size, note: 'Anggota berbeda', icon: UsersRound, tone: 'borrowed' },
+    { title: 'Terlambat', value: returnRecords.filter((record) => getReturnDelayDays(record) > 0).length, note: 'Transaksi terlambat', icon: AlertTriangle, tone: 'overdue' },
+  ]
+
+  function getReturnStatus(record: ReturnRecord) {
+    const daysLate = getReturnDelayDays(record)
+    return daysLate ? `Terlambat ${daysLate} hari` : 'Tepat waktu'
+  }
+
+  return (
+    <div className="leader-returns-page">
+      <PageHeading title="Monitoring Pengembalian" subtitle="Pantau jumlah buku yang kembali, kondisi koleksi, dan keterlambatan anggota." />
+
+      <section className="leader-loan-stats" aria-label="Ringkasan pengembalian">
+        {stats.map(({ title, value, note, icon: Icon, tone }) => (
+          <article className={`leader-loan-stat ${tone}`} key={title}>
+            <span className="leader-loan-stat-icon"><Icon size={21} /></span>
+            <div><small>{title}</small><strong>{value.toLocaleString('id')}</strong><span>{note}</span></div>
+            <i aria-hidden="true"><Icon size={66} /></i>
+          </article>
+        ))}
+      </section>
+
+      <section className="leader-card leader-return-table-card">
+        <header className="leader-return-table-heading">
+          <div><span><Undo2 size={18} /></span><div><h2>Daftar Pengembalian</h2><p>Data yang sama dengan menu Pengembalian Buku pustakawan</p></div></div>
+          <div className="leader-return-table-tools">
+            <label className="leader-loan-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari anggota atau judul buku..." aria-label="Cari pengembalian" /></label>
+            <div className="leader-return-filter-controls">
+              <label className="leader-return-date-filter"><CalendarDays size={16} /><input type="date" value={returnDate} onChange={(event) => setReturnDate(event.target.value)} aria-label="Filter tanggal pengembalian" /></label>
+              <LeaderBooksFilter id="leader-return-status-filter" label="Keterangan" icon={Clock3} value={statusFilter} options={['Semua Keterangan', 'Tepat waktu', 'Terlambat']} onChange={setStatusFilter} className="leader-return-status-filter" />
+            </div>
+          </div>
+        </header>
+        <div className="leader-return-filterbar">
+          <span>{filteredReturns.length} data ditampilkan</span>
+        </div>
+        <div className="leader-return-table-scroll">
+          <table>
+            <thead><tr><th>Anggota</th><th>Judul Buku</th><th>Jumlah Buku</th><th>Tanggal Kembali</th><th>Keterangan</th><th>Aksi</th></tr></thead>
+            <tbody>
+              {filteredReturns.map((record) => {
+                const late = getReturnDelayDays(record) > 0
+                return <tr key={record.id}>
+                  <td><div className="leader-loan-person"><span>{record.memberName.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span><strong>{record.memberName}</strong></div></td>
+                  <td><strong className="leader-loan-book">{record.bookTitle}</strong></td>
+                  <td><span className="leader-loan-quantity">{record.quantity} buku</span></td>
+                  <td>{formatIsoDate(record.returnedAt)}</td>
+                  <td><span className={`leader-loan-status ${late ? 'overdue' : 'returned'}`}><i />{getReturnStatus(record)}</span></td>
+                  <td><button type="button" className="leader-return-detail-button" onClick={() => setSelectedReturn(record)}><Eye size={14} /> Detail</button></td>
+                </tr>
+              })}
+              {!filteredReturns.length && <tr><td className="leader-loan-empty" colSpan={6}>Data pengembalian tidak ditemukan. Coba ubah pencarian atau filter.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {selectedReturn && <div className="leader-member-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedReturn(null) }}>
+        <section className="leader-member-detail-modal leader-return-detail-modal" role="dialog" aria-modal="true" aria-labelledby="leader-return-detail-title">
+          <button type="button" className="leader-member-modal-close" aria-label="Tutup detail pengembalian" onClick={() => setSelectedReturn(null)}><X size={18} /></button>
+          <header className="leader-member-modal-header">
+            <span className="leader-member-modal-avatar"><Undo2 size={24} /></span>
+            <div><h2 id="leader-return-detail-title">Detail Pengembalian Buku</h2><p>{selectedReturn.bookTitle}</p><span className="leader-loan-status returned"><i />Selesai</span></div>
+          </header>
+          <div className="leader-return-detail-groups">
+            <section className="leader-member-detail-table">
+              <div className="leader-member-detail-table-heading"><strong>Informasi Anggota</strong><strong>Detail</strong></div>
+              <div><span>Nama</span><strong>{selectedReturn.memberName}</strong></div>
+              <div><span>ID Anggota</span><strong>{selectedReturn.memberId}</strong></div>
+              <div><span>Kelas</span><strong>{selectedReturn.className}</strong></div>
+            </section>
+            <section className="leader-member-detail-table">
+              <div className="leader-member-detail-table-heading"><strong>Informasi Buku</strong><strong>Detail</strong></div>
+              <div><span>Judul</span><strong>{selectedReturn.bookTitle}</strong></div>
+              <div><span>Kode Buku</span><strong>{selectedReturn.bookCode}</strong></div>
+              <div><span>Jumlah Buku</span><strong>{selectedReturn.quantity} eksemplar</strong></div>
+            </section>
+            <section className="leader-member-detail-table">
+              <div className="leader-member-detail-table-heading"><strong>Informasi Pengembalian</strong><strong>Detail</strong></div>
+              <div><span>Tanggal Pinjam</span><strong>{formatIsoDate(selectedReturn.loanDate)}</strong></div>
+              <div><span>Jatuh Tempo</span><strong>{formatIsoDate(selectedReturn.dueDate)}</strong></div>
+              <div><span>Tanggal Kembali</span><strong>{formatIsoDate(selectedReturn.returnedAt)}</strong></div>
+              <div><span>Keterangan</span><strong>{getReturnStatus(selectedReturn)}</strong></div>
+              <div><span>Status Buku</span><strong>{selectedReturn.bookCondition}</strong></div>
+            </section>
+          </div>
+        </section>
+      </div>}
+    </div>
   )
 }

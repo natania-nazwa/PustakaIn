@@ -6828,12 +6828,49 @@
   margin-top: 15px;
 }
 
+.circulation-panel .section-intro {
+  align-items: center;
+}
+
+.circulation-search {
+  width: min(270px, 42%);
+  min-width: 190px;
+  height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8292aa;
+  border: 1px solid #e1e8f2;
+  border-radius: 9px;
+  background: #fff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.circulation-search:focus-within {
+  border-color: #a9c5f2;
+  box-shadow: 0 0 0 3px #4c87dc16;
+}
+
+.circulation-search input {
+  width: 100%;
+  min-width: 0;
+  color: #314969;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+}
+
+.circulation-search input::placeholder { color: #9aa7ba; }
+
 .circulation-table-scroll {
   padding-bottom: 5px;
 }
 
 .circulation-table {
-  min-width: 850px;
+  min-width: 930px;
   border: 1px solid #e3eaf4;
   border-collapse: separate;
   border-spacing: 0;
@@ -7014,6 +7051,23 @@
   color: #8296b4;
 }
 
+.circulation-quantity {
+  min-height: 28px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #6752a2;
+  border: 1px solid #e6def6;
+  border-radius: 7px;
+  background: #f6f2ff;
+  white-space: nowrap;
+}
+
+.circulation-quantity svg { color: #8269bd; }
+.circulation-quantity strong { color: #514080; font-size: 10px; }
+.circulation-quantity small { color: #78689e; font-size: 9px; }
+
 .circulation-table.active-table .circulation-member > i,
 .circulation-table.active-table .circulation-book > i {
   color: #326bc0;
@@ -7145,6 +7199,29 @@
   font-size: 9px;
 }
 
+.circulation-request-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.circulation-request-quantity {
+  min-height: 25px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #75649d;
+  border: 1px solid #e7e1f4;
+  border-radius: 7px;
+  background: #f8f5ff;
+  font-size: 9px;
+}
+
+.circulation-request-quantity svg { color: #8a75bd; }
+.circulation-request-quantity strong { color: #554381; }
+
 .circulation-request-card .request-actions {
   gap: 7px;
 }
@@ -7221,6 +7298,17 @@
 @media (max-width: 680px) {
   .circulation-page {
     gap: 10px;
+  }
+
+  .circulation-panel .section-intro {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .circulation-search {
+    width: 100%;
+    min-width: 0;
   }
 
   .circulation-stats-grid {
@@ -7720,32 +7808,37 @@
   }
 
   .circulation-table.active-table.mobile-card-table tbody tr {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .circulation-table.active-table.mobile-card-table tbody td[data-label="Peminjam"] {
-    grid-column: 1 / 4;
+    grid-column: 1 / 3;
     grid-row: 1;
   }
 
   .circulation-table.active-table.mobile-card-table tbody td[data-label="Judul Buku"] {
-    grid-column: 4 / -1;
+    grid-column: 3 / -1;
     grid-row: 1;
   }
 
-  .circulation-table.active-table.mobile-card-table tbody td[data-label="Tanggal Pinjam"] {
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Jumlah Buku"] {
     grid-column: 1 / 3;
     grid-row: 2;
   }
 
-  .circulation-table.active-table.mobile-card-table tbody td[data-label="Jatuh Tempo"] {
-    grid-column: 3 / 5;
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Status"] {
+    grid-column: 3 / -1;
     grid-row: 2;
   }
 
-  .circulation-table.active-table.mobile-card-table tbody td[data-label="Status"] {
-    grid-column: 5 / -1;
-    grid-row: 2;
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Tanggal Pinjam"] {
+    grid-column: 1 / 3;
+    grid-row: 3;
+  }
+
+  .circulation-table.active-table.mobile-card-table tbody td[data-label="Jatuh Tempo"] {
+    grid-column: 3 / -1;
+    grid-row: 3;
   }
 
   .circulation-table.active-table.mobile-card-table .circulation-date {

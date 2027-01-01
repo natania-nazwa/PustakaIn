@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -54,6 +54,12 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { readApprovedMembers, subscribeToApprovedMembers, writeApprovedMembers } from '../shared/approvedMembers'
+import type { ApprovedMemberRecord } from '../shared/approvedMembers'
+import { getLoanStatus, readLoanRecords, subscribeToLoanRecords, writeLoanRecords } from '../shared/loanRecords'
+import type { LoanRecord as Loan } from '../shared/loanRecords'
+import { formatIsoDate, getLocalIsoDate, getReturnDelayDays, readReturnRecords, subscribeToReturnRecords, toIsoDate, writeReturnRecords } from '../shared/returnRecords'
+import type { ReturnRecord } from '../shared/returnRecords'
 import './PustakawanApp.css'
 
 type MenuId =
@@ -105,20 +111,11 @@ type Member = {
   status: 'Aktif' | 'Menunggu' | 'Ditolak'
 }
 
-type Loan = {
-  id: number
-  name: string
-  className: string
-  title: string
-  date: string
-  due: string
-  status: 'Menunggu' | 'Dipinjam' | 'Dikembalikan' | 'Ditolak'
-}
-
 type Transaction = {
   id: number
   name: string
   title: string
+  quantity?: number
   action: string
   date: string
   status: string
@@ -242,17 +239,10 @@ const initialMembers: Member[] = [
   { id: 4, name: 'Dewi Kartika', email: 'dewi.kartika@sekolah.sch.id', type: 'Staf', number: 'STF-024', status: 'Menunggu' },
 ]
 
-const initialLoans: Loan[] = [
-  { id: 201, name: 'Budi Santoso', className: 'XII RPL 2', title: 'Laskar Pelangi', date: '30 Des 2026', due: '06 Jan 2027', status: 'Menunggu' },
-  { id: 202, name: 'Siti Aisyah', className: 'X RPL 1', title: 'Pemrograman Web', date: '30 Des 2026', due: '06 Jan 2027', status: 'Menunggu' },
-  { id: 203, name: 'Dimas Pratama', className: 'XI TKJ 1', title: 'Laut Bercerita', date: '27 Des 2026', due: '03 Jan 2027', status: 'Dipinjam' },
-  { id: 204, name: 'Nadia Putri', className: 'XII RPL 1', title: 'Sejarah Nusantara', date: '24 Des 2026', due: '31 Des 2026', status: 'Dipinjam' },
-]
-
 const initialTransactions: Transaction[] = [
-  { id: 1, name: 'Dimas Pratama', title: 'Laut Bercerita', action: 'Peminjaman disetujui', date: '30 Des 2026, 09.20', status: 'Dipinjam' },
-  { id: 2, name: 'Nadia Putri', title: 'Sejarah Nusantara', action: 'Peminjaman disetujui', date: '30 Des 2026, 08.45', status: 'Dipinjam' },
-  { id: 3, name: 'Siti Aisyah', title: 'Bung Karno Penyambung Lidah Rakyat', action: 'Buku dikembalikan', date: '29 Des 2026, 14.10', status: 'Selesai' },
+  { id: 1, name: 'Dimas Pratama', title: 'Laut Bercerita', quantity: 1, action: 'Peminjaman disetujui', date: '30 Des 2026, 09.20', status: 'Dipinjam' },
+  { id: 2, name: 'Nadia Putri', title: 'Sejarah Nusantara', quantity: 1, action: 'Peminjaman disetujui', date: '30 Des 2026, 08.45', status: 'Dipinjam' },
+  { id: 3, name: 'Siti Aisyah', title: 'Bung Karno Penyambung Lidah Rakyat', quantity: 1, action: 'Buku dikembalikan', date: '29 Des 2026, 14.10', status: 'Selesai' },
   { id: 4, name: 'Rani Putri', title: 'Pendaftaran anggota', action: 'Pendaftaran diterima', date: '29 Des 2026, 13.00', status: 'Menunggu' },
 ]
 
@@ -305,15 +295,29 @@ export default function PustakawanApp() {
   const [signedIn, setSignedIn] = useState(readAuth)
   const [mobileSidebar, setMobileSidebar] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+
   const [topbarMenuOpen, setTopbarMenuOpen] = useState(false)
   const [books, setBooks] = useState(initialBooks)
-  const [copies, setCopies] = useState(initialCopies)
+  const [approvedMembers, setApprovedMembers] = useState(readApprovedMembers)
+  const [members, setMembers] = useState<Member[]>(() => {
+    const approvedMemberIds = new Set(approvedMembers.map((member) => member.sourceId))
+    return initialMembers.map((member) => (
+      approvedMemberIds.has(member.id) ? { ...member, status: 'Aktif' } : member
+    ))
+  })
+  const [returnRecords, setReturnRecords] = useState(readReturnRecords)
+  const returnedLoanIds = new Set(returnRecords.map((record) => record.id))
+  const returnedCopyCodes = new Set(returnRecords.map((record) => record.bookCode))
+  const [copies, setCopies] = useState<Copy[]>(() => initialCopies.map((copy) => (
+    returnedCopyCodes.has(copy.code) ? { ...copy, status: 'Tersedia' } : copy
+  )))
   const [categories, setCategories] = useState(initialCategories)
   const [, setAuthors] = useState(initialAuthors)
   const [genres, setGenres] = useState(initialGenres)
   const [shelves, setShelves] = useState(initialShelves)
-  const [members, setMembers] = useState(initialMembers)
-  const [loans, setLoans] = useState(initialLoans)
+  const [loans, setLoans] = useState<Loan[]>(() => readLoanRecords().map((loan) => (
+    returnedLoanIds.has(`loan-${loan.id}`) ? { ...loan, status: 'Dikembalikan' } : loan
+  )))
   const [transactions, setTransactions] = useState(initialTransactions)
   const [searches] = useState(initialSearches)
   const [bookDialog, setBookDialog] = useState<Book | null | undefined>(undefined)
@@ -322,6 +326,32 @@ export default function PustakawanApp() {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
   const [searchFilter, setSearchFilter] = useState('')
+  useEffect(() => subscribeToApprovedMembers((records) => {
+    setApprovedMembers(records)
+    const savedIds = new Set(records.map((member) => member.sourceId))
+    setMembers((current) => current.map((member) => (
+      savedIds.has(member.id) ? { ...member, status: 'Aktif' } : member
+    )))
+  }), [])
+  useEffect(() => subscribeToLoanRecords((records) => {
+    const savedLoanIds = new Set(returnRecords.map((record) => record.id))
+    setLoans(records.map((loan) => (
+      savedLoanIds.has(`loan-${loan.id}`) ? { ...loan, status: 'Dikembalikan' } : loan
+    )))
+  }), [returnRecords])
+  useEffect(() => subscribeToReturnRecords((records) => {
+    setReturnRecords(records)
+    const savedLoanIds = new Set(records.map((record) => record.id))
+    const savedCopyCodes = new Set(records.map((record) => record.bookCode))
+    const updatedLoans = loans.map((loan) => (
+      savedLoanIds.has(`loan-${loan.id}`) ? { ...loan, status: 'Dikembalikan' } : loan
+    ))
+    writeLoanRecords(updatedLoans)
+    setLoans(updatedLoans)
+    setCopies((current) => current.map((copy) => (
+      savedCopyCodes.has(copy.code) ? { ...copy, status: 'Tersedia' } : copy
+    )))
+  }), [loans])
   const isRegister = location.pathname.endsWith('/register')
   const activeMenu = parseMenu(location.pathname)
   const compactTopbar = activeMenu === 'books'
@@ -412,6 +442,9 @@ export default function PustakawanApp() {
     } else if (deleteTarget.kind === 'copy') {
       setCopies((current) => current.filter((copy) => copy.id !== deleteTarget.id))
     } else if (deleteTarget.kind === 'member') {
+      const updatedApprovedMembers = approvedMembers.filter((member) => member.sourceId !== deleteTarget.id)
+      writeApprovedMembers(updatedApprovedMembers)
+      setApprovedMembers(updatedApprovedMembers)
       setMembers((current) => current.filter((member) => member.id !== deleteTarget.id))
     } else {
       deleteCatalogEntry(deleteTarget.kind, deleteTarget.id)
@@ -419,11 +452,12 @@ export default function PustakawanApp() {
     setDeleteTarget(null)
   }
 
-  function addTransaction(name: string, title: string, action: string, status: string) {
+  function addTransaction(name: string, title: string, action: string, status: string, quantity?: number) {
     setTransactions((current) => [{
       id: Date.now(),
       name,
       title,
+      quantity,
       action,
       date: 'Baru saja',
       status,
@@ -433,6 +467,23 @@ export default function PustakawanApp() {
   function updateMember(id: number, status: Member['status']) {
     const member = members.find((item) => item.id === id)
     if (!member) return
+    if (status === 'Aktif' || status === 'Ditolak') {
+      const memberCode = `${member.type === 'Siswa' ? 'AG' : member.type === 'Staf' ? 'STF' : 'EXT'}-${String(member.id).padStart(3, '0')}`
+      const updatedApprovedMembers: ApprovedMemberRecord[] = status === 'Aktif'
+        ? [{
+            id: memberCode,
+            sourceId: member.id,
+            name: member.name,
+            email: member.email,
+            type: member.type,
+            number: memberCode,
+            className: member.type === 'Siswa' ? member.number : member.type,
+            registeredAt: getLocalIsoDate(),
+          }, ...approvedMembers.filter((item) => item.sourceId !== member.id)]
+        : approvedMembers.filter((item) => item.sourceId !== member.id)
+      writeApprovedMembers(updatedApprovedMembers)
+      setApprovedMembers(updatedApprovedMembers)
+    }
     setMembers((current) => current.map((item) => item.id === id ? { ...item, status } : item))
     addTransaction(member.name, 'Pendaftaran anggota', status === 'Aktif' ? 'Pendaftaran diterima' : 'Pendaftaran ditolak', status)
   }
@@ -440,8 +491,31 @@ export default function PustakawanApp() {
   function updateLoan(id: number, status: Loan['status']) {
     const loan = loans.find((item) => item.id === id)
     if (!loan) return
-    setLoans((current) => current.map((item) => item.id === id ? { ...item, status } : item))
-    addTransaction(loan.name, loan.title, status === 'Dipinjam' ? 'Peminjaman disetujui' : status === 'Dikembalikan' ? 'Buku dikembalikan' : 'Pengajuan ditolak', status)
+    if (status === 'Dikembalikan') {
+      const book = books.find((item) => item.title === loan.title)
+      const copy = copies.find((item) => item.bookId === book?.id && item.status === 'Dipinjam')
+      const member = members.find((item) => item.name === loan.name)
+      const returnRecord: ReturnRecord = {
+        id: `loan-${loan.id}`,
+        memberName: loan.name,
+        memberId: member ? `${member.type === 'Staf' ? 'STF' : 'AG'}-${String(member.id).padStart(3, '0')}` : '—',
+        className: loan.className,
+        bookTitle: loan.title,
+        bookCode: copy?.code ?? '—',
+        quantity: loan.quantity,
+        loanDate: toIsoDate(loan.date),
+        dueDate: toIsoDate(loan.due),
+        returnedAt: getLocalIsoDate(),
+        bookCondition: copy?.condition ?? 'Baik',
+      }
+      const updatedRecords = [returnRecord, ...returnRecords.filter((record) => record.id !== returnRecord.id)]
+      writeReturnRecords(updatedRecords)
+      setReturnRecords(updatedRecords)
+    }
+    const updatedLoans = loans.map((item) => item.id === id ? { ...item, status } : item)
+    writeLoanRecords(updatedLoans)
+    setLoans(updatedLoans)
+    addTransaction(loan.name, loan.title, status === 'Dipinjam' ? 'Peminjaman disetujui' : status === 'Dikembalikan' ? 'Buku dikembalikan' : 'Pengajuan ditolak', status, loan.quantity)
     if (status === 'Dipinjam') {
       setCopies((current) => {
         const copyIndex = current.findIndex((copy) => copy.bookId === books.find((book) => book.title === loan.title)?.id && copy.status === 'Tersedia')
@@ -552,7 +626,7 @@ export default function PustakawanApp() {
           {activeMenu === 'verification' && <VerificationPage members={members} onStatus={updateMember} onDelete={(member) => setDeleteTarget({ kind: 'member', id: member.id, name: member.name })} />}
           {activeMenu === 'requests' && <RequestsPage loans={loans.filter((loan) => loan.status === 'Menunggu')} onStatus={updateLoan} />}
           {activeMenu === 'active' && <ActiveLoansPage loans={loans.filter((loan) => loan.status === 'Dipinjam')} onReturn={(id) => updateLoan(id, 'Dikembalikan')} />}
-          {activeMenu === 'returns' && <ReturnsPage loans={loans.filter((loan) => loan.status === 'Dikembalikan')} />}
+          {activeMenu === 'returns' && <ReturnsPage returnRecords={returnRecords} />}
           {activeMenu === 'history' && <HistoryPage transactions={transactions} />}
           {activeMenu === 'reports' && <ReportsPage books={books} copies={copies} members={members} loans={loans} transactions={transactions} />}
           {activeMenu === 'searches' && <SearchStatsPage searches={searches} query={searchFilter} setQuery={setSearchFilter} />}
@@ -1766,6 +1840,14 @@ function CirculationBook({ title }: { title: string }) {
   return <span className="circulation-book"><i><BookOpen size={16} /></i><strong>{title}</strong></span>
 }
 
+function CirculationQuantity({ quantity }: { quantity: number }) {
+  return <span className="circulation-quantity"><BookCopy size={14} /><strong>{quantity}</strong><small>buku</small></span>
+}
+
+function CirculationSearch({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+  return <label className="circulation-search"><Search size={16} /><input value={value} onChange={(event) => onChange(event.target.value)} placeholder="Cari peminjam atau buku..." aria-label={label} /></label>
+}
+
 function CirculationDate({ children }: { children: string }) {
   return <span className="circulation-date"><CalendarDays size={14} />{children}</span>
 }
@@ -1793,7 +1875,10 @@ function RequestsPage({ loans, onStatus }: { loans: Loan[]; onStatus: (id: numbe
               <div className="request-main">
                 <div className="circulation-request-heading"><strong>{loan.title}</strong><span>REQ-{loan.id}</span></div>
                 <CirculationMember name={loan.name} detail={loan.className} />
-                <div className="circulation-request-dates"><CirculationDate>{loan.date}</CirculationDate><span>Rencana kembali</span><CirculationDate>{loan.due}</CirculationDate></div>
+                <div className="circulation-request-meta">
+                  <div className="circulation-request-dates"><CirculationDate>{formatIsoDate(loan.date)}</CirculationDate><span>Rencana kembali</span><CirculationDate>{formatIsoDate(loan.due)}</CirculationDate></div>
+                  <span className="circulation-request-quantity"><BookCopy size={14} /><span>Jumlah buku</span><strong>{loan.quantity}</strong></span>
+                </div>
               </div>
               <div className="request-actions">
                 <button type="button" className="approve-button" onClick={() => onStatus(loan.id, 'Dipinjam')}><Check size={15} /> Setujui</button>
@@ -1809,6 +1894,9 @@ function RequestsPage({ loans, onStatus }: { loans: Loan[]; onStatus: (id: numbe
 }
 
 function ActiveLoansPage({ loans, onReturn }: { loans: Loan[]; onReturn: (id: number) => void }) {
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLocaleLowerCase('id')
+  const filteredLoans = loans.filter((loan) => `${loan.name} ${loan.className} ${loan.title} ${formatIsoDate(loan.date)} ${formatIsoDate(loan.due)} ${getLoanStatus(loan)} ${loan.quantity}`.toLocaleLowerCase('id').includes(query))
   const stats: CirculationStat[] = [
     { title: 'Sedang dipinjam', value: loans.length, note: 'Transaksi masih berjalan', icon: BookCopy, tone: 'blue' },
     { title: 'Peminjam aktif', value: new Set(loans.map((loan) => loan.name)).size, note: 'Anggota berbeda', icon: UsersRound, tone: 'green' },
@@ -1821,35 +1909,39 @@ function ActiveLoansPage({ loans, onReturn }: { loans: Loan[]; onReturn: (id: nu
       <section className="panel data-panel circulation-panel">
         <div className="section-intro">
           <div><h2>Peminjaman aktif</h2><p>Pantau buku yang sedang dipinjam dan catat saat sudah dikembalikan.</p></div>
-          <span className="section-icon circulation-heading-icon active"><Clock3 size={20} /></span>
+          <CirculationSearch value={search} onChange={setSearch} label="Cari peminjaman aktif" />
         </div>
-        <PageToolbar count={loans.length} />
+        <PageToolbar count={filteredLoans.length} />
         <div className="table-scroll circulation-table-scroll">
           <table className="circulation-table active-table mobile-card-table">
-            <thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>TANGGAL PINJAM</th><th>JATUH TEMPO</th><th>STATUS</th><th>AKSI</th></tr></thead>
-            <tbody>{loans.map((loan) => (
+            <thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>JUMLAH BUKU</th><th>TANGGAL PINJAM</th><th>JATUH TEMPO</th><th>STATUS</th><th>AKSI</th></tr></thead>
+            <tbody>{filteredLoans.map((loan) => (
               <tr key={loan.id}>
                 <td data-label="Peminjam"><CirculationMember name={loan.name} detail={loan.className} /></td>
                 <td data-label="Judul Buku"><CirculationBook title={loan.title} /></td>
-                <td data-label="Tanggal Pinjam"><CirculationDate>{loan.date}</CirculationDate></td>
-                <td data-label="Jatuh Tempo"><CirculationDate>{loan.due}</CirculationDate></td>
-                <td data-label="Status"><StatusBadge status="Dipinjam" /></td>
+                <td data-label="Jumlah Buku"><CirculationQuantity quantity={loan.quantity} /></td>
+                <td data-label="Tanggal Pinjam"><CirculationDate>{formatIsoDate(loan.date)}</CirculationDate></td>
+                <td data-label="Jatuh Tempo"><CirculationDate>{formatIsoDate(loan.due)}</CirculationDate></td>
+                <td data-label="Status"><StatusBadge status={getLoanStatus(loan)} /></td>
                 <td data-label="Aksi"><button type="button" className="return-action" onClick={() => onReturn(loan.id)}><Undo2 size={15} /> Catat kembali</button></td>
               </tr>
             ))}</tbody>
           </table>
-          {loans.length === 0 && <EmptyState title="Tidak ada peminjaman aktif" message="Peminjaman yang disetujui akan muncul di sini." />}
+          {filteredLoans.length === 0 && <EmptyState title={query ? 'Tidak ada hasil pencarian' : 'Tidak ada peminjaman aktif'} message={query ? 'Coba kata kunci lain.' : 'Peminjaman yang disetujui akan muncul di sini.'} />}
         </div>
       </section>
     </div>
   )
 }
 
-function ReturnsPage({ loans }: { loans: Loan[] }) {
+function ReturnsPage({ returnRecords }: { returnRecords: ReturnRecord[] }) {
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLocaleLowerCase('id')
+  const filteredReturns = returnRecords.filter((record) => `${record.memberName} ${record.memberId} ${record.className} ${record.bookTitle} ${record.bookCode} ${record.bookCondition} ${record.returnedAt} ${record.quantity}`.toLocaleLowerCase('id').includes(query))
   const stats: CirculationStat[] = [
-    { title: 'Buku dikembalikan', value: loans.length, note: 'Pengembalian tercatat', icon: Undo2, tone: 'green' },
-    { title: 'Anggota dilayani', value: new Set(loans.map((loan) => loan.name)).size, note: 'Anggota berbeda', icon: UsersRound, tone: 'blue' },
-    { title: 'Judul tersedia', value: new Set(loans.map((loan) => loan.title)).size, note: 'Siap dipinjam kembali', icon: BookOpen, tone: 'orange' },
+    { title: 'Buku dikembalikan', value: returnRecords.reduce((total, record) => total + record.quantity, 0), note: 'Total eksemplar', icon: Undo2, tone: 'green' },
+    { title: 'Anggota dilayani', value: new Set(returnRecords.map((record) => record.memberId === '—' ? record.memberName : record.memberId)).size, note: 'Anggota berbeda', icon: UsersRound, tone: 'blue' },
+    { title: 'Terlambat', value: returnRecords.filter((record) => getReturnDelayDays(record) > 0).length, note: 'Transaksi terlambat', icon: Clock3, tone: 'orange' },
   ]
 
   return (
@@ -1858,23 +1950,24 @@ function ReturnsPage({ loans }: { loans: Loan[] }) {
       <section className="panel data-panel circulation-panel">
         <div className="section-intro">
           <div><h2>Pengembalian buku</h2><p>Daftar buku yang telah kembali dan siap dipinjam oleh anggota lain.</p></div>
-          <span className="section-icon circulation-heading-icon returns"><Undo2 size={20} /></span>
+          <CirculationSearch value={search} onChange={setSearch} label="Cari pengembalian buku" />
         </div>
-        <PageToolbar count={loans.length} />
+        <PageToolbar count={filteredReturns.length} />
         <div className="table-scroll circulation-table-scroll">
           <table className="circulation-table returns-table mobile-card-table">
-            <thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>TANGGAL KEMBALI</th><th>STATUS BUKU</th><th>STATUS TRANSAKSI</th></tr></thead>
-            <tbody>{loans.map((loan) => (
-              <tr key={loan.id}>
-                <td data-label="Peminjam"><CirculationMember name={loan.name} detail={loan.className} /></td>
-                <td data-label="Judul Buku"><CirculationBook title={loan.title} /></td>
-                <td data-label="Tanggal Kembali"><CirculationDate>Baru saja</CirculationDate></td>
-                <td data-label="Status Buku"><StatusBadge status="Tersedia" /></td>
+            <thead><tr><th>PEMINJAM</th><th>JUDUL BUKU</th><th>JUMLAH BUKU</th><th>TANGGAL KEMBALI</th><th>STATUS BUKU</th><th>STATUS TRANSAKSI</th></tr></thead>
+            <tbody>{filteredReturns.map((record) => (
+              <tr key={record.id}>
+                <td data-label="Peminjam"><CirculationMember name={record.memberName} detail={record.className} /></td>
+                <td data-label="Judul Buku"><CirculationBook title={record.bookTitle} /></td>
+                <td data-label="Jumlah Buku"><CirculationQuantity quantity={record.quantity} /></td>
+                <td data-label="Tanggal Kembali"><CirculationDate>{formatIsoDate(record.returnedAt)}</CirculationDate></td>
+                <td data-label="Status Buku"><StatusBadge status={record.bookCondition} /></td>
                 <td data-label="Status Transaksi"><StatusBadge status="Dikembalikan" /></td>
               </tr>
             ))}</tbody>
           </table>
-          {loans.length === 0 && <EmptyState title="Belum ada pengembalian baru" message="Pengembalian tercatat akan muncul di sini." />}
+          {filteredReturns.length === 0 && <EmptyState title={query ? 'Tidak ada hasil pencarian' : 'Belum ada pengembalian baru'} message={query ? 'Coba kata kunci lain.' : 'Pengembalian tercatat akan muncul di sini.'} />}
         </div>
       </section>
     </div>
@@ -1882,6 +1975,9 @@ function ReturnsPage({ loans }: { loans: Loan[] }) {
 }
 
 function HistoryPage({ transactions }: { transactions: Transaction[] }) {
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLocaleLowerCase('id')
+  const filteredTransactions = transactions.filter((transaction) => `${transaction.name} ${transaction.title} ${transaction.action} ${transaction.date} ${transaction.status} ${transaction.quantity ?? ''}`.toLocaleLowerCase('id').includes(query))
   const stats: CirculationStat[] = [
     { title: 'Transaksi tercatat', value: transactions.length, note: 'Seluruh aktivitas', icon: Activity, tone: 'blue' },
     { title: 'Peminjaman berjalan', value: transactions.filter((item) => item.status === 'Dipinjam').length, note: 'Status masih aktif', icon: BookCopy, tone: 'purple' },
@@ -1894,22 +1990,24 @@ function HistoryPage({ transactions }: { transactions: Transaction[] }) {
       <section className="panel data-panel circulation-panel">
         <div className="section-intro">
           <div><h2>Riwayat transaksi</h2><p>Telusuri aktivitas anggota dan pergerakan koleksi perpustakaan.</p></div>
-          <span className="section-icon circulation-heading-icon history"><Activity size={20} /></span>
+          <CirculationSearch value={search} onChange={setSearch} label="Cari riwayat transaksi" />
         </div>
-        <PageToolbar count={transactions.length} />
+        <PageToolbar count={filteredTransactions.length} />
         <div className="table-scroll circulation-table-scroll">
           <table className="circulation-table history-table mobile-card-table">
-            <thead><tr><th>AKTIVITAS</th><th>ANGGOTA</th><th>ITEM</th><th>WAKTU</th><th>STATUS</th></tr></thead>
-            <tbody>{transactions.map((transaction) => (
+            <thead><tr><th>AKTIVITAS</th><th>ANGGOTA</th><th>ITEM</th><th>JUMLAH BUKU</th><th>WAKTU</th><th>STATUS</th></tr></thead>
+            <tbody>{filteredTransactions.map((transaction) => (
               <tr key={transaction.id}>
                 <td data-label="Aktivitas"><span className={`circulation-activity ${transaction.status === 'Selesai' ? 'complete' : transaction.status === 'Menunggu' ? 'pending' : 'active'}`}><Activity size={14} />{transaction.action}</span></td>
                 <td data-label="Anggota"><CirculationMember name={transaction.name} /></td>
                 <td data-label="Item"><CirculationBook title={transaction.title} /></td>
+                <td data-label="Jumlah Buku">{transaction.quantity === undefined ? '—' : <CirculationQuantity quantity={transaction.quantity} />}</td>
                 <td data-label="Waktu"><CirculationDate>{transaction.date}</CirculationDate></td>
                 <td data-label="Status"><StatusBadge status={transaction.status} /></td>
               </tr>
             ))}</tbody>
           </table>
+          {filteredTransactions.length === 0 && <EmptyState title={query ? 'Tidak ada hasil pencarian' : 'Belum ada riwayat transaksi'} message={query ? 'Coba kata kunci lain.' : 'Transaksi baru akan muncul di sini.'} />}
         </div>
       </section>
     </div>
@@ -2010,7 +2108,7 @@ function SearchStatsPage({ searches, query, setQuery }: { searches: SearchLog[];
 
 function StatusBadge({ status }: { status: string }) {
   const normalized = status.toLocaleLowerCase('id')
-  const tone = normalized.includes('tolak') ? 'danger' : normalized.includes('menunggu') ? 'warning' : normalized.includes('dipinjam') ? 'blue' : normalized.includes('perawatan') ? 'neutral' : 'success'
+  const tone = normalized.includes('tolak') ? 'danger' : normalized.includes('menunggu') || normalized.includes('terlambat') ? 'warning' : normalized.includes('dipinjam') ? 'blue' : normalized.includes('perawatan') ? 'neutral' : 'success'
   return <span className={`status-badge ${tone}`}><i />{status}</span>
 }
 
