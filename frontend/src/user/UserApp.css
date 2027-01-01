@@ -5106,3 +5106,368 @@ button {
     display: inline-flex;
   }
 }
+
+.borrow-button {
+  min-height: 43px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #4387f4, #1555c2);
+  box-shadow: 0 8px 18px #2867e82e;
+}
+
+.borrower-page {
+  width: min(760px, 100%);
+  min-height: 0;
+  margin: 0 auto;
+  padding-bottom: 35px;
+}
+
+.borrower-page .detail-back {
+  margin: 0 0 8px;
+  border-radius: 50%;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+  justify-content: center;
+  font-size: 0;
+}
+
+.borrower-title {
+  margin: 0 0 18px;
+  color: #1748b5;
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 800;
+  text-align: center;
+}
+
+.borrower-hero-art {
+  position: relative;
+  height: 150px;
+  margin: 0 0 -24px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #edf4ff, #dceaff);
+}
+
+.borrower-hero-art::before,
+.borrower-hero-art::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: #bfd4ff;
+  opacity: .55;
+}
+
+.borrower-hero-art::before {
+  width: 150px;
+  height: 150px;
+  right: -35px;
+  top: -70px;
+}
+
+.borrower-hero-art::after {
+  width: 90px;
+  height: 90px;
+  left: -35px;
+  bottom: -45px;
+}
+
+.borrower-hero-card,
+.borrower-hero-book {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #2867e8;
+  filter: drop-shadow(0 8px 10px #2867e829);
+}
+
+.borrower-hero-card {
+  width: 104px;
+  height: 120px;
+  left: calc(50% - 82px);
+  top: 18px;
+  border: 5px solid #fff;
+  border-radius: 18px;
+  background: #eef5ff;
+  transform: rotate(-5deg);
+}
+
+.borrower-hero-book {
+  left: calc(50% + 25px);
+  top: 34px;
+  color: #3974c5;
+  transform: rotate(7deg);
+}
+
+.borrower-book-info {
+  position: relative;
+  z-index: 1;
+  min-height: 78px;
+  margin: 0 18px 18px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: #2867e8;
+  border: 1px solid #d8e5f8;
+  border-radius: 18px;
+  background: #eaf2ff;
+  box-shadow: 0 7px 18px #315a9512;
+}
+
+.borrower-book-info > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.borrower-book-info small {
+  color: #6d829d;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+}
+
+.borrower-book-info strong {
+  color: #263e61;
+  font-size: 14px;
+}
+
+.borrower-book-info em {
+  color: #3974c5;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.borrower-form {
+  padding: 22px;
+  display: grid;
+  gap: 18px;
+  border: 1px solid #dce6f5;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 10px 28px #315a9512;
+}
+
+.borrower-form-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #edf4ff;
+}
+
+.borrower-form-heading > span {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: #2867e8;
+  border-radius: 13px;
+  background: #dceaff;
+}
+
+.borrower-form-heading h2 {
+  margin: 0 0 3px;
+  color: #1d3155;
+  font-size: 16px;
+}
+
+.borrower-form-heading p {
+  margin: 0;
+  color: #71819a;
+  font-size: 12px;
+}
+
+.borrower-form > label,
+.borrower-field-grid label {
+  display: grid;
+  gap: 8px;
+  color: #263e61;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.borrower-form input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  color: #263e61;
+  font: inherit;
+  font-weight: 500;
+  outline: none;
+  border: 1px solid #d9e4f3;
+  border-radius: 15px;
+  background: #f8fbff;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.borrower-form input:focus {
+  border-color: #4387f4;
+  box-shadow: 0 0 0 3px #4387f41f;
+}
+
+.borrower-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.borrower-quantity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  border: 1px solid #e0e9f8;
+  border-radius: 18px;
+  background: #f4f8ff;
+}
+
+.borrower-quantity > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.borrower-quantity strong {
+  color: #263e61;
+  font-size: 13px;
+}
+
+.borrower-quantity small {
+  color: #71819a;
+  font-size: 11px;
+}
+
+.quantity-control {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.quantity-control button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: #2867e8;
+  border: 1px solid #bfD4ff;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.quantity-control button:hover:not(:disabled) {
+  color: #fff;
+  background: #2867e8;
+}
+
+.quantity-control button:disabled {
+  cursor: not-allowed;
+  opacity: .38;
+}
+
+.quantity-control output {
+  min-width: 24px;
+  color: #263e61;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.form-error {
+  color: #c53b4c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.borrower-quantity .form-error {
+  grid-column: 1 / -1;
+}
+
+.borrower-success {
+  margin: 0;
+  padding: 12px 14px;
+  color: #147452;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 13px;
+  background: #e5f7ef;
+}
+
+.borrower-submit {
+  min-height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  border: 0;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #4387f4, #1555c2);
+  box-shadow: 0 10px 22px #2867e82e;
+}
+
+@media (max-width: 560px) {
+  .borrower-page {
+    padding: 0 0 24px;
+  }
+
+  .borrower-title {
+    margin: 4px 0 14px;
+  }
+
+  .borrower-hero-art {
+    height: 125px;
+  }
+
+  .borrower-hero-card {
+    width: 88px;
+    height: 104px;
+    left: calc(50% - 70px);
+  }
+
+  .borrower-hero-book {
+    left: calc(50% + 20px);
+  }
+
+  .borrower-book-info {
+    margin: 0 8px 14px;
+    padding: 12px 14px;
+  }
+
+  .borrower-form {
+    padding: 16px;
+    gap: 15px;
+  }
+
+  .borrower-form-heading {
+    padding: 12px;
+  }
+
+  .borrower-field-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .borrower-quantity {
+    grid-template-columns: 1fr;
+  }
+
+  .quantity-control {
+    justify-content: center;
+  }
+}

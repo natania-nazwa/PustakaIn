@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,6 +18,8 @@ import {
   Home,
   MapPin,
   Mic,
+  Minus,
+  Plus,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -43,11 +46,13 @@ type Book = {
   image: string
   tone: string
   description: string
+  stock: number
 }
 
-type Page = 'welcome' | 'home' | 'search' | 'voice' | 'detail' | 'recommendations' | 'location' | 'history' | 'profile'
+type Page = 'welcome' | 'home' | 'search' | 'voice' | 'detail' | 'borrower' | 'recommendations' | 'location' | 'history' | 'profile'
 type Filter = 'Semua' | 'Buku' | 'Penulis' | 'Kategori'
 type HomeCategory = 'Semua' | 'Sejarah' | 'Biografi' | 'Novel'
+type UserCategory = 'student' | 'visitor'
 
 const books: Book[] = [
   {
@@ -64,6 +69,7 @@ const books: Book[] = [
     image: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&w=700&q=85',
     tone: 'red',
     description: 'Kisah perjalanan hidup Soekarno, sang proklamator, pemimpin, dan pemikir besar yang meletakkan dasar bagi kemerdekaan Indonesia.',
+    stock: 3,
   },
   {
     id: 2,
@@ -79,6 +85,7 @@ const books: Book[] = [
     image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=700&q=85',
     tone: 'teal',
     description: 'Perjuangan sepuluh anak di Belitung untuk meraih pendidikan dan mengejar mimpi, ditemani para guru yang menginspirasi.',
+    stock: 5,
   },
   {
     id: 3,
@@ -94,6 +101,7 @@ const books: Book[] = [
     image: 'https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=700&q=85',
     tone: 'olive',
     description: 'Jelajahi jejak kerajaan dan masyarakat Nusantara melalui cerita, peninggalan, serta budaya yang membentuk Indonesia.',
+    stock: 2,
   },
   {
     id: 4,
@@ -109,6 +117,7 @@ const books: Book[] = [
     image: 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&w=700&q=85',
     tone: 'sand',
     description: 'Kumpulan kisah tokoh inspiratif Indonesia dari berbagai bidang yang memberi dampak bagi bangsa dan generasi berikutnya.',
+    stock: 4,
   },
   {
     id: 5,
@@ -124,6 +133,7 @@ const books: Book[] = [
     image: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=700&q=85',
     tone: 'blue',
     description: 'Ringkasan sejarah kepulauan Indonesia dari masa ke masa, dengan fokus pada peristiwa dan budaya yang membentuk negeri.',
+    stock: 1,
   },
   {
     id: 6,
@@ -139,6 +149,7 @@ const books: Book[] = [
     image: 'https://images.unsplash.com/photo-1516979187457-637abb4f9353?auto=format&fit=crop&w=700&q=85',
     tone: 'green',
     description: 'Kisah keberanian para pahlawan Indonesia yang mengajarkan arti perjuangan, persatuan, dan cinta tanah air.',
+    stock: 6,
   },
 ]
 
@@ -161,6 +172,7 @@ const pagePaths: Record<Page, string> = {
   search: '/pencarian',
   voice: '/pencarian-suara',
   detail: '/detail-buku',
+  borrower: '/identitas-peminjam',
   recommendations: '/rekomendasi',
   location: '/lokasi-rak',
   history: '/riwayat',
@@ -173,6 +185,7 @@ const routePages: Record<string, Page> = {
   '/pencarian': 'search',
   '/pencarian-suara': 'voice',
   '/detail-buku': 'detail',
+  '/identitas-peminjam': 'borrower',
   '/rekomendasi': 'recommendations',
   '/lokasi-rak': 'location',
   '/riwayat': 'history',
@@ -191,8 +204,8 @@ function BookCover({ book, className = '' }: { book: Book; className?: string })
   )
 }
 
-function Availability() {
-  return <span className="availability"><i /> Tersedia</span>
+function Availability({ stock = 1 }: { stock?: number }) {
+  return <span className="availability"><i /> {stock > 0 ? `Tersedia (${stock})` : 'Tidak Tersedia'}</span>
 }
 
 function BookCard({ book, onOpen }: { book: Book; onOpen: (book: Book) => void }) {
@@ -202,7 +215,7 @@ function BookCard({ book, onOpen }: { book: Book; onOpen: (book: Book) => void }
       <span className="book-card-text">
         <strong>{book.title}</strong>
         <small>{book.author}</small>
-        <Availability />
+        <Availability stock={book.stock} />
         <span className="shelf-text"><MapPin size={13} /> Rak {book.shelf}</span>
       </span>
     </button>
@@ -218,6 +231,7 @@ export default function UserApp() {
   const [filter, setFilter] = useState<Filter>('Semua')
   const [homeCategory, setHomeCategory] = useState<HomeCategory>('Semua')
   const [selectedBook, setSelectedBook] = useState<Book>(books[0])
+  const [userCategory, setUserCategory] = useState<UserCategory>('visitor')
   const [favorites, setFavorites] = useState<number[]>([2])
   const [listening, setListening] = useState(false)
   const [history, setHistory] = useState(searchHistory)
@@ -288,6 +302,11 @@ export default function UserApp() {
     setPage('detail')
   }
 
+  function selectUserCategory(category: UserCategory) {
+    setUserCategory(category)
+    setPage('home')
+  }
+
   function toggleFavorite() {
     setFavorites((current) => current.includes(selectedBook.id)
       ? current.filter((id) => id !== selectedBook.id)
@@ -316,11 +335,12 @@ export default function UserApp() {
         </header>
 
         <div className={`page-content ${page === 'home' ? 'home-content' : ''} ${page === 'detail' ? 'detail-content' : ''}`}>
-          {page === 'welcome' && <WelcomePage onSelect={() => setPage('home')} />}
+          {page === 'welcome' && <WelcomePage onSelect={selectUserCategory} />}
           {page === 'home' && <HomePage query={query} setQuery={setQuery} submittedQuery={submittedQuery} books={homeBooks} category={homeCategory} setCategory={setHomeCategory} onSearch={search} setPage={setPage} onOpen={openBook} />}
           {page === 'search' && <SearchPage query={query} setQuery={setQuery} onSearch={search} results={searchResults} filter={filter} setFilter={setFilter} onOpen={openBook} />}
           {page === 'voice' && <VoicePage listening={listening} setListening={setListening} onSearch={search} />}
           {page === 'detail' && <DetailPage book={selectedBook} favorite={selectedIsFavorite} onFavorite={toggleFavorite} setPage={setPage} />}
+          {page === 'borrower' && <BorrowerIdentityPage book={selectedBook} category={userCategory} onBack={() => setPage('detail')} />}
           {page === 'recommendations' && <RecommendationsPage onOpen={openBook} />}
           {page === 'location' && <LocationPage book={selectedBook} />}
           {page === 'history' && <HistoryPage entries={history} onSearch={search} onClear={() => setHistory([])} />}
@@ -339,7 +359,7 @@ export default function UserApp() {
   )
 }
 
-function WelcomePage({ onSelect }: { onSelect: () => void }) {
+function WelcomePage({ onSelect }: { onSelect: (category: UserCategory) => void }) {
   return (
     <section className="welcome-screen">
       <div className="welcome-inner">
@@ -349,12 +369,12 @@ function WelcomePage({ onSelect }: { onSelect: () => void }) {
           <p>Silahkan pilih kategori pengguna<br className="mobile-break" /> untuk melanjutkan</p>
         </div>
         <div className="welcome-options">
-          <button type="button" className="welcome-option" onClick={onSelect}>
+          <button type="button" className="welcome-option" onClick={() => onSelect('visitor')}>
             <span className="welcome-option-icon"><BookOpen size={22} /></span>
             <span className="welcome-option-copy"><strong>Cari Buku, Penulis<br className="mobile-break" /> atau Kategori</strong><small>Untuk semua pengunjung</small></span>
             <span className="welcome-option-arrow"><ArrowRight size={19} /></span>
           </button>
-          <button type="button" className="welcome-option" onClick={onSelect}>
+          <button type="button" className="welcome-option" onClick={() => onSelect('student')}>
             <span className="welcome-option-icon"><UsersRound size={23} /></span>
             <span className="welcome-option-copy"><strong>Murid dari<br className="mobile-break" /> SMK PGRI Wlingi</strong><small>Akses khusus siswa/i</small></span>
             <span className="welcome-option-arrow"><ArrowRight size={19} /></span>
@@ -489,7 +509,7 @@ function SearchPage({ query, setQuery, onSearch, results, filter, setFilter, onO
       {results.length ? <div className="results-list">{results.map((book) => (
         <button type="button" key={book.id} className="result-card" onClick={() => onOpen(book)}>
           <BookCover book={book} />
-          <span className="result-copy"><strong>{book.title}</strong><small>{book.author}</small><span className="result-category">{book.category} <i /> {book.genre}</span><Availability /><span className="shelf-text"><MapPin size={13} /> Rak {book.shelf}</span></span>
+          <span className="result-copy"><strong>{book.title}</strong><small>{book.author}</small><span className="result-category">{book.category} <i /> {book.genre}</span><Availability stock={book.stock} /><span className="shelf-text"><MapPin size={13} /> Rak {book.shelf}</span></span>
           <ChevronRight className="result-chevron" size={19} />
         </button>
       ))}</div> : <div className="empty-state"><span><Search size={22} /></span><h3>Buku belum ditemukan</h3><p>Coba kata kunci atau filter yang berbeda.</p><button type="button" onClick={() => onSearch('')}>Lihat semua buku</button></div>}
@@ -518,7 +538,7 @@ function DetailPage({ book, favorite, onFavorite, setPage }: { book: Book; favor
         <div className="detail-cover-wrap"><BookCover book={book} className="large-cover" /><span className="cover-audio"><AudioLines size={16} /></span></div>
         <div className="detail-info">
           <div className="detail-breadcrumb"><Home size={15} /><ChevronRight size={13} /><span>{book.category}</span><ChevronRight size={13} /><span>{book.genre}</span></div>
-          <h3>{book.title}</h3><p className="detail-author">oleh <strong>{book.author}</strong></p><Availability />
+          <h3>{book.title}</h3><p className="detail-author">oleh <strong>{book.author}</strong></p><Availability stock={book.stock} />
           <div className="metadata-grid">
             <div><BookOpen size={19} /><span><small>Penerbit</small><strong>{book.publisher}</strong></span></div>
             <div><CalendarDays size={19} /><span><small>Tahun Terbit</small><strong>{book.year}</strong></span></div>
@@ -527,9 +547,83 @@ function DetailPage({ book, favorite, onFavorite, setPage }: { book: Book; favor
           </div>
           <div className="book-description"><h4><FileText size={18} /> Deskripsi</h4><p>{book.description}</p></div>
           <button type="button" className="location-strip" onClick={() => setPage('location')}><span><MapPin size={19} /></span><span><strong>Lokasi Rak</strong><small>Rak {book.shelf} · {book.floor}</small></span><ChevronRight size={17} /></button>
-          <div className="detail-buttons"><button type="button" className="primary-button" onClick={onFavorite}>{favorite ? <Check size={17} /> : <Bookmark size={17} />}{favorite ? 'Tersimpan di Favorit' : 'Tambah ke Favorit'}</button><button type="button" className="secondary-button" onClick={() => setPage('location')}><MapPin size={17} /> Lokasi Rak</button></div>
+          <div className="detail-buttons"><button type="button" className="borrow-button" onClick={() => setPage('borrower')}>Pinjam Buku</button><button type="button" className="primary-button" onClick={onFavorite}>{favorite ? <Check size={17} /> : <Bookmark size={17} />}{favorite ? 'Tersimpan di Favorit' : 'Tambah ke Favorit'}</button><button type="button" className="secondary-button" onClick={() => setPage('location')}><MapPin size={17} /> Lokasi Rak</button></div>
         </div>
       </section>
+    </div>
+  )
+}
+
+function BorrowerIdentityPage({ book, category, onBack }: {
+  book: Book
+  category: UserCategory
+  onBack: () => void
+}) {
+  const [name, setName] = useState('')
+  const [nis, setNis] = useState('')
+  const [studentClass, setStudentClass] = useState('')
+  const [schoolOrigin, setSchoolOrigin] = useState('')
+  const [quantity, setQuantity] = useState(1)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [completed, setCompleted] = useState(false)
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const nextErrors: Record<string, string> = {}
+    if (!name.trim()) nextErrors.name = 'Nama peminjam wajib diisi.'
+    if (category === 'student') {
+      if (!nis.trim()) nextErrors.nis = 'NIS wajib diisi untuk siswa/i SMK PGRI Wlingi.'
+      if (!studentClass.trim()) nextErrors.studentClass = 'Kelas wajib diisi untuk siswa/i SMK PGRI Wlingi.'
+    } else if (!schoolOrigin.trim()) {
+      nextErrors.schoolOrigin = 'Asal sekolah wajib diisi untuk pengunjung luar sekolah.'
+    }
+    if (quantity < 1 || quantity > book.stock) nextErrors.quantity = `Jumlah buku harus antara 1 dan ${book.stock}.`
+    setErrors(nextErrors)
+    setCompleted(Object.keys(nextErrors).length === 0)
+  }
+
+  return (
+    <div className="standard-page borrower-page">
+      <button type="button" className="detail-back" onClick={onBack}><ArrowLeft size={18} /> Kembali ke Detail Buku</button>
+      <h1 className="borrower-title">Identitas Peminjam</h1>
+      <div className="borrower-hero-art" aria-hidden="true">
+        <span className="borrower-hero-card"><UserRound size={48} /></span>
+        <span className="borrower-hero-book"><BookOpen size={58} /></span>
+      </div>
+      <div className="borrower-book-info">
+        <BookOpen size={21} />
+        <span><small>Buku yang dipilih</small><strong>{book.title}</strong><em>Stok tersedia: {book.stock} buku</em></span>
+      </div>
+      <form className="borrower-form" onSubmit={submit} noValidate>
+        <div className="borrower-form-heading">
+          <span><UserRound size={20} /></span>
+          <div><h2>Lengkapi identitas peminjam</h2><p>Data ini digunakan untuk proses peminjaman buku.</p></div>
+        </div>
+        <label>
+          Nama siswa / peminjam
+          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Masukkan nama lengkap" autoComplete="name" />
+          {errors.name && <small className="form-error">{errors.name}</small>}
+        </label>
+        {category === 'student' ? (
+          <div className="borrower-field-grid">
+            <label>NIS<input value={nis} onChange={(event) => setNis(event.target.value)} placeholder="Masukkan NIS" inputMode="numeric" />{errors.nis && <small className="form-error">{errors.nis}</small>}</label>
+            <label>Kelas<input value={studentClass} onChange={(event) => setStudentClass(event.target.value)} placeholder="Contoh: X RPL 1" />{errors.studentClass && <small className="form-error">{errors.studentClass}</small>}</label>
+          </div>
+        ) : (
+          <label>Asal sekolah<input value={schoolOrigin} onChange={(event) => setSchoolOrigin(event.target.value)} placeholder="Masukkan asal sekolah" />{errors.schoolOrigin && <small className="form-error">{errors.schoolOrigin}</small>}</label>
+        )}
+        <div className="borrower-quantity">
+          <div><strong>Jumlah buku yang dipinjam</strong><small>Maksimal {book.stock} buku sesuai stok tersedia</small></div>
+          <div className="quantity-control">
+            <button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} disabled={quantity <= 1} aria-label="Kurangi jumlah buku"><Minus size={19} /></button>
+            <output aria-live="polite">{quantity}</output>
+            <button type="button" onClick={() => setQuantity((current) => Math.min(book.stock, current + 1))} disabled={quantity >= book.stock} aria-label="Tambah jumlah buku"><Plus size={19} /></button>
+          </div>
+          {errors.quantity && <small className="form-error">{errors.quantity}</small>}
+        </div>
+        {completed && <p className="borrower-success" role="status">Identitas peminjam telah dilengkapi dan siap dilanjutkan.</p>}
+        <button type="submit" className="borrower-submit">Lanjutkan <ArrowRight size={18} /></button>
+      </form>
     </div>
   )
 }
