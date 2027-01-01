@@ -20,6 +20,7 @@ import {
   Mic,
   Minus,
   Plus,
+  Printer,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -63,6 +64,12 @@ type BorrowerIdentity = {
   schoolOrigin?: string
   quantity: number
   bookId: number
+}
+
+type LoanRecord = BorrowerIdentity & {
+  createdAt: string
+  status: string
+  transactionNumber: string
 }
 
 const books: Book[] = [
@@ -219,13 +226,43 @@ function BookCover({ book, className = '' }: { book: Book; className?: string })
   )
 }
 
+function revealPageElements() {
+  const pageContent = document.querySelector('.page-content')
+  if (!pageContent) return
+
+  const candidates = pageContent.querySelectorAll(
+    'h1,h2,h3,h4,p,button,.welcome-panel,.home-search,.quick-link,.book-card,.book-section,.history-entry,.loan-history-entry,.profile-stats > div,.detail-card,.metadata-grid > div,.location-info,.library-map,.borrowing-guide-step,.borrower-book-info,.borrower-form,.recommendation-grid,.result-heading',
+  )
+  if (!('IntersectionObserver' in window)) {
+    candidates.forEach((element) => element.classList.add('is-fade-visible'))
+    return
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      entry.target.classList.toggle('is-fade-visible', entry.isIntersecting)
+    })
+  }, { threshold: 0.08, rootMargin: '0px 0px -4% 0px' })
+
+  candidates.forEach((element) => {
+    if (element.closest('.loan-print-proof')) return
+    element.classList.add('fade-up-reveal')
+    observer.observe(element)
+  })
+
+  return () => {
+    observer.disconnect()
+    candidates.forEach((element) => element.classList.remove('fade-up-reveal', 'is-fade-visible'))
+  }
+}
+
 function Availability({ stock = 1 }: { stock?: number }) {
   return <span className="availability"><i /> {stock > 0 ? `Tersedia (${stock})` : 'Tidak Tersedia'}</span>
 }
 
 function BookCard({ book, onOpen }: { book: Book; onOpen: (book: Book) => void }) {
   return (
-    <button type="button" className="book-card scroll-reveal" onClick={() => onOpen(book)}>
+    <button type="button" className="book-card" onClick={() => onOpen(book)}>
       <BookCover book={book} />
       <span className="book-card-text">
         <strong>{book.title}</strong>
@@ -247,7 +284,7 @@ export default function UserApp() {
   const [homeCategory, setHomeCategory] = useState<HomeCategory>('Semua')
   const [selectedBook, setSelectedBook] = useState<Book>(books[0])
   const [userCategory, setUserCategory] = useState<UserCategory>('visitor')
-  const [borrowerIdentity, setBorrowerIdentity] = useState<BorrowerIdentity | null>(null)
+  const [borrowerIdentity, setBorrowerIdentity] = useState<LoanRecord | null>(null)
   const [favorites, setFavorites] = useState<number[]>([2])
   const [listening, setListening] = useState(false)
   const [history, setHistory] = useState(searchHistory)
@@ -260,25 +297,7 @@ export default function UserApp() {
     if (location.pathname !== pagePaths[nextPage]) navigate(pagePaths[nextPage])
   }
 
-  useEffect(() => {
-    const items = document.querySelectorAll<HTMLElement>('.scroll-reveal')
-    if (!('IntersectionObserver' in window)) {
-      items.forEach((item) => item.classList.add('is-visible'))
-      return
-    }
-
-    const observer = new IntersectionObserver((entries, currentObserver) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible')
-          currentObserver.unobserve(entry.target)
-        }
-      })
-    }, { threshold: 0.12 })
-
-    items.forEach((item) => observer.observe(item))
-    return () => observer.disconnect()
-  }, [page])
+  useEffect(() => revealPageElements(), [page])
 
   const searchResults = useMemo(() => {
     const term = submittedQuery.toLocaleLowerCase('id')
@@ -334,10 +353,11 @@ export default function UserApp() {
   }
 
   function continueBorrowing(identity: BorrowerIdentity) {
-    const request = {
+    const request: LoanRecord = {
       ...identity,
       createdAt: new Date().toISOString(),
       status: 'Menunggu',
+      transactionNumber: `PK-${Date.now()}`,
     }
     const stored = JSON.parse(localStorage.getItem('pustakain-loan-requests') ?? '[]') as unknown[]
     localStorage.setItem('pustakain-loan-requests', JSON.stringify([...stored, request]))
@@ -348,7 +368,7 @@ export default function UserApp() {
   const selectedIsFavorite = favorites.includes(selectedBook.id)
   const activeNav = page === 'history' ? 'history' : page === 'profile' ? 'profile' : 'home'
   return (
-    <div className={`library-shell ${page === 'welcome' ? 'welcome-mode' : ''} ${page === 'borrower' ? 'borrower-mode' : ''} ${page === 'borrow-success' ? 'borrow-success-mode' : ''}`}>
+    <div className={`library-shell ${page === 'welcome' ? 'welcome-mode' : ''} ${page === 'borrower' ? 'borrower-mode' : ''} ${page === 'borrow-success' ? 'borrow-success-mode' : ''} ${page === 'voice' ? 'voice-mode' : ''}`}>
       <main className="main-panel">
         <header className="topbar">
           <div className="topbar-heading">
@@ -451,7 +471,6 @@ function HomePage({ query, setQuery, submittedQuery, books: homeBooks, category,
       </section>
 
       <div className="quick-links">
-        <QuickLink icon={Mic} title="Cari Suara" subtitle="Ucapkan judul buku" onClick={() => setPage('voice')} />
         <QuickLink icon={History} title="Riwayat" subtitle="Lihat pencarianmu" onClick={() => setPage('history')} />
         <QuickLink icon={BookOpen} title="Cara Peminjaman" subtitle="Lihat panduan peminjaman" onClick={() => setPage('guide')} />
         <QuickLink icon={MapPin} title="Lokasi Rak" subtitle="Temukan bukumu" onClick={() => setPage('location')} />
@@ -476,9 +495,16 @@ function QuickLink({ icon: Icon, title, subtitle, onClick }: { icon: LucideIcon;
 
 function BorrowSuccessPage({ book, identity, onHome }: {
   book: Book
-  identity: BorrowerIdentity | null
+  identity: LoanRecord | null
   onHome: () => void
 }) {
+  const loanDate = identity
+    ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date(identity.createdAt))
+    : ''
+  const identityLabel = identity?.category === 'student'
+    ? `NIS ${identity.nis ?? '-'} · Kelas ${identity.studentClass ?? '-'}`
+    : `${identity?.identityNumber ?? '-'} · ${identity?.schoolOrigin ?? '-'}`
+
   return (
     <section className="borrow-success-page">
       <div className="borrow-success-card">
@@ -488,7 +514,34 @@ function BorrowSuccessPage({ book, identity, onHome }: {
         <h1>Peminjaman Berhasil!</h1>
         <p>Buku berhasil dipinjam.<br />Silakan cek riwayat peminjaman Anda.</p>
         {identity && <div className="borrow-success-summary"><small>Judul Buku</small><strong>{book.title}</strong><span>{identity.quantity} buku dipinjam</span></div>}
-        <button type="button" onClick={onHome}>Kembali ke Beranda</button>
+        {identity && (
+          <div className="loan-print-proof">
+            <div className="loan-print-header">
+              <span>PustakaIn</span>
+              <small>Membaca, Menambah Ilmu</small>
+            </div>
+            <h2>Bukti Peminjaman</h2>
+            <div className="loan-print-meta">
+              <span>Nomor Transaksi</span><strong>{identity.transactionNumber}</strong>
+              <span>Tanggal Peminjaman</span><strong>{loanDate}</strong>
+            </div>
+            <div className="loan-print-details">
+              <div><span>Nama Peminjam</span><strong>{identity.name}</strong></div>
+              <div><span>Identitas Peminjam</span><strong>{identityLabel}</strong></div>
+              <div><span>Judul Buku</span><strong>{book.title}</strong></div>
+              <div><span>Jumlah Buku</span><strong>{identity.quantity} buku</strong></div>
+            </div>
+            <p className="loan-print-note">Simpan bukti ini sebagai referensi peminjaman buku.</p>
+            <div className="loan-print-signature">
+              <span>Petugas PustakaIn</span>
+              <b>(____________________)</b>
+            </div>
+          </div>
+        )}
+        <div className="borrow-success-actions">
+          <button type="button" className="borrow-print-button" onClick={() => window.print()}><Printer size={18} /> Cetak Bukti Peminjaman</button>
+          <button type="button" className="borrow-home-button" onClick={onHome}>Kembali ke Beranda</button>
+        </div>
       </div>
     </section>
   )
@@ -767,12 +820,67 @@ function HistoryPage({ entries: allEntries, onSearch, onClear }: {
   onClear: () => void
 }) {
   const [mode, setMode] = useState('Semua')
+  const [activityMode, setActivityMode] = useState<'Riwayat Pencarian' | 'Riwayat Peminjaman'>('Riwayat Pencarian')
+  const [loanMode, setLoanMode] = useState('Semua')
+  const [loanRecords] = useState<LoanRecord[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('pustakain-loan-requests') ?? '[]') as LoanRecord[]
+      return Array.isArray(stored) ? stored : []
+    } catch {
+      return []
+    }
+  })
   const entries = allEntries.filter((item) => mode === 'Semua' || item.type === mode)
+  const loanEntries = loanRecords.filter((record) => {
+    if (loanMode === 'Semua') return true
+    const status = record.status === 'Dikembalikan' ? 'Dikembalikan' : 'Dipinjam'
+    return status === loanMode
+  })
+
   return (
     <div className="standard-page history-page">
-      <div className="result-heading"><div><span className="overline">PENCARIAN TERAKHIR</span><h2>Riwayat Pencarian</h2><p>Temukan kembali buku yang pernah kamu cari.</p></div>{allEntries.length > 0 && <button type="button" className="clear-history" onClick={onClear}>Hapus riwayat</button>}</div>
-      <div className="history-tabs">{['Semua', 'Suara', 'Ketik'].map((value) => <button type="button" key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value}</button>)}</div>
-      {entries.length ? <div className="history-list">{entries.map((item) => <button type="button" className="history-entry" key={item.query} onClick={() => onSearch(item.query)}><span className="history-icon"><Search size={17} /></span><span className="history-text"><strong>{item.query}</strong><small>{item.date} <i /> {item.time}</small></span><span className="history-mode">{item.type === 'Suara' ? <Mic size={14} /> : <Search size={14} />}{item.type}</span><ChevronRight size={17} /></button>)}</div> : <div className="empty-state"><span><History size={22} /></span><h3>Belum ada riwayat pencarian</h3><p>Pencarian yang kamu lakukan akan muncul di sini.</p></div>}
+      <div className="result-heading">
+        <div><span className="overline">AKTIVITAS TERAKHIR</span><h2>Riwayat Aktivitas</h2><p>Temukan kembali pencarian dan peminjaman buku Anda.</p></div>
+        {activityMode === 'Riwayat Pencarian' && allEntries.length > 0 && <button type="button" className="clear-history" onClick={onClear}>Hapus riwayat</button>}
+      </div>
+      <div className="history-activity-tabs" role="tablist" aria-label="Jenis riwayat">
+        {(['Riwayat Pencarian', 'Riwayat Peminjaman'] as const).map((value) => (
+          <button type="button" role="tab" aria-selected={activityMode === value} key={value} className={activityMode === value ? 'selected' : ''} onClick={() => setActivityMode(value)}>{value}</button>
+        ))}
+      </div>
+      {activityMode === 'Riwayat Pencarian' ? (
+        <>
+          <div className="history-tabs">{['Semua', 'Suara', 'Ketik'].map((value) => <button type="button" key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value}</button>)}</div>
+          {entries.length ? <div className="history-list">{entries.map((item) => <button type="button" className="history-entry" key={item.query} onClick={() => onSearch(item.query)}><span className="history-icon"><Search size={17} /></span><span className="history-text"><strong>{item.query}</strong><small>{item.date} <i /> {item.time}</small></span><span className="history-mode">{item.type === 'Suara' ? <Mic size={14} /> : <Search size={14} />}{item.type}</span><ChevronRight size={17} /></button>)}</div> : <div className="empty-state"><span><History size={22} /></span><h3>Belum ada riwayat pencarian</h3><p>Pencarian yang kamu lakukan akan muncul di sini.</p></div>}
+        </>
+      ) : (
+        <>
+          <div className="history-tabs loan-history-tabs">{['Semua', 'Dipinjam', 'Dikembalikan'].map((value) => <button type="button" key={value} className={loanMode === value ? 'selected' : ''} onClick={() => setLoanMode(value)}>{value}</button>)}</div>
+          {loanEntries.length ? (
+            <div className="loan-history-list">
+              {loanEntries.map((record) => {
+                const book = books.find((item) => item.id === record.bookId)
+                if (!book) return null
+                const displayStatus = record.status === 'Dikembalikan' ? 'Dikembalikan' : 'Dipinjam'
+                const loanDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date(record.createdAt))
+                return (
+                  <article className="loan-history-entry" key={record.transactionNumber}>
+                    <BookCover book={book} className="loan-history-cover" />
+                    <div className="loan-history-copy">
+                      <strong>{book.title}</strong>
+                      <span>{book.author}</span>
+                      <small>Tanggal peminjaman: {loanDate}</small>
+                    </div>
+                    <b className={`loan-history-status ${displayStatus === 'Dikembalikan' ? 'returned' : ''}`}>{displayStatus}</b>
+                  </article>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="empty-state"><span><BookOpen size={22} /></span><h3>Belum ada riwayat peminjaman</h3><p>Buku yang Anda pinjam akan tampil di sini.</p></div>
+          )}
+        </>
+      )}
     </div>
   )
 }
