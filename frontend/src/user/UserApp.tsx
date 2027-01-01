@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import borrowingGuideGirl from '../assets/borrowing-guide-girl.png'
 import './UserApp.css'
 
 type Book = {
@@ -49,10 +50,20 @@ type Book = {
   stock: number
 }
 
-type Page = 'welcome' | 'home' | 'search' | 'voice' | 'detail' | 'borrower' | 'recommendations' | 'location' | 'history' | 'profile'
+type Page = 'welcome' | 'home' | 'search' | 'voice' | 'detail' | 'borrower' | 'borrow-success' | 'recommendations' | 'location' | 'history' | 'profile' | 'guide'
 type Filter = 'Semua' | 'Buku' | 'Penulis' | 'Kategori'
 type HomeCategory = 'Semua' | 'Sejarah' | 'Biografi' | 'Novel'
 type UserCategory = 'student' | 'visitor'
+type BorrowerIdentity = {
+  category: UserCategory
+  name: string
+  nis?: string
+  studentClass?: string
+  identityNumber?: string
+  schoolOrigin?: string
+  quantity: number
+  bookId: number
+}
 
 const books: Book[] = [
   {
@@ -173,6 +184,8 @@ const pagePaths: Record<Page, string> = {
   voice: '/pencarian-suara',
   detail: '/detail-buku',
   borrower: '/identitas-peminjam',
+  'borrow-success': '/peminjaman-berhasil',
+  guide: '/cara-peminjaman',
   recommendations: '/rekomendasi',
   location: '/lokasi-rak',
   history: '/riwayat',
@@ -186,6 +199,8 @@ const routePages: Record<string, Page> = {
   '/pencarian-suara': 'voice',
   '/detail-buku': 'detail',
   '/identitas-peminjam': 'borrower',
+  '/peminjaman-berhasil': 'borrow-success',
+  '/cara-peminjaman': 'guide',
   '/rekomendasi': 'recommendations',
   '/lokasi-rak': 'location',
   '/riwayat': 'history',
@@ -232,6 +247,7 @@ export default function UserApp() {
   const [homeCategory, setHomeCategory] = useState<HomeCategory>('Semua')
   const [selectedBook, setSelectedBook] = useState<Book>(books[0])
   const [userCategory, setUserCategory] = useState<UserCategory>('visitor')
+  const [borrowerIdentity, setBorrowerIdentity] = useState<BorrowerIdentity | null>(null)
   const [favorites, setFavorites] = useState<number[]>([2])
   const [listening, setListening] = useState(false)
   const [history, setHistory] = useState(searchHistory)
@@ -317,10 +333,22 @@ export default function UserApp() {
     setPage(id)
   }
 
+  function continueBorrowing(identity: BorrowerIdentity) {
+    const request = {
+      ...identity,
+      createdAt: new Date().toISOString(),
+      status: 'Menunggu',
+    }
+    const stored = JSON.parse(localStorage.getItem('pustakain-loan-requests') ?? '[]') as unknown[]
+    localStorage.setItem('pustakain-loan-requests', JSON.stringify([...stored, request]))
+    setBorrowerIdentity(request)
+    setPage('borrow-success')
+  }
+
   const selectedIsFavorite = favorites.includes(selectedBook.id)
   const activeNav = page === 'history' ? 'history' : page === 'profile' ? 'profile' : 'home'
   return (
-    <div className={`library-shell ${page === 'welcome' ? 'welcome-mode' : ''}`}>
+    <div className={`library-shell ${page === 'welcome' ? 'welcome-mode' : ''} ${page === 'borrower' ? 'borrower-mode' : ''} ${page === 'borrow-success' ? 'borrow-success-mode' : ''}`}>
       <main className="main-panel">
         <header className="topbar">
           <div className="topbar-heading">
@@ -340,11 +368,13 @@ export default function UserApp() {
           {page === 'search' && <SearchPage query={query} setQuery={setQuery} onSearch={search} results={searchResults} filter={filter} setFilter={setFilter} onOpen={openBook} />}
           {page === 'voice' && <VoicePage listening={listening} setListening={setListening} onSearch={search} />}
           {page === 'detail' && <DetailPage book={selectedBook} favorite={selectedIsFavorite} onFavorite={toggleFavorite} setPage={setPage} />}
-          {page === 'borrower' && <BorrowerIdentityPage book={selectedBook} category={userCategory} onBack={() => setPage('detail')} />}
+          {page === 'borrower' && <BorrowerIdentityPage book={selectedBook} category={userCategory} onBack={() => setPage('detail')} onContinue={continueBorrowing} />}
+          {page === 'borrow-success' && <BorrowSuccessPage book={selectedBook} identity={borrowerIdentity} onHome={() => setPage('home')} />}
           {page === 'recommendations' && <RecommendationsPage onOpen={openBook} />}
           {page === 'location' && <LocationPage book={selectedBook} />}
           {page === 'history' && <HistoryPage entries={history} onSearch={search} onClear={() => setHistory([])} />}
           {page === 'profile' && <ProfilePage favorites={books.filter((book) => favorites.includes(book.id))} onOpen={openBook} />}
+          {page === 'guide' && <BorrowingGuidePage />}
         </div>
       </main>
 
@@ -423,7 +453,7 @@ function HomePage({ query, setQuery, submittedQuery, books: homeBooks, category,
       <div className="quick-links">
         <QuickLink icon={Mic} title="Cari Suara" subtitle="Ucapkan judul buku" onClick={() => setPage('voice')} />
         <QuickLink icon={History} title="Riwayat" subtitle="Lihat pencarianmu" onClick={() => setPage('history')} />
-        <QuickLink icon={Heart} title="Favorit" subtitle="Buku tersimpan" onClick={() => setPage('profile')} />
+        <QuickLink icon={BookOpen} title="Cara Peminjaman" subtitle="Lihat panduan peminjaman" onClick={() => setPage('guide')} />
         <QuickLink icon={MapPin} title="Lokasi Rak" subtitle="Temukan bukumu" onClick={() => setPage('location')} />
       </div>
 
@@ -442,6 +472,60 @@ function HomePage({ query, setQuery, submittedQuery, books: homeBooks, category,
 
 function QuickLink({ icon: Icon, title, subtitle, onClick }: { icon: LucideIcon; title: string; subtitle: string; onClick: () => void }) {
   return <button type="button" className="quick-link" onClick={onClick}><span className="quick-link-icon"><Icon size={19} /></span><span className="quick-link-copy"><strong>{title}</strong><small>{subtitle}</small></span><ChevronRight size={16} /></button>
+}
+
+function BorrowSuccessPage({ book, identity, onHome }: {
+  book: Book
+  identity: BorrowerIdentity | null
+  onHome: () => void
+}) {
+  return (
+    <section className="borrow-success-page">
+      <div className="borrow-success-card">
+        <span className="borrow-success-confetti" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
+        <span className="borrow-success-icon"><Check size={34} /></span>
+        <span className="borrow-success-book" aria-hidden="true"><BookOpen size={58} /></span>
+        <h1>Peminjaman Berhasil!</h1>
+        <p>Buku berhasil dipinjam.<br />Silakan cek riwayat peminjaman Anda.</p>
+        {identity && <div className="borrow-success-summary"><small>Judul Buku</small><strong>{book.title}</strong><span>{identity.quantity} buku dipinjam</span></div>}
+        <button type="button" onClick={onHome}>Kembali ke Beranda</button>
+      </div>
+    </section>
+  )
+}
+
+function BorrowingGuidePage() {
+  const steps = [
+    { number: 1, title: 'Pilih Buku', description: 'Cari buku yang ingin Anda pinjam melalui menu pencarian atau lihat koleksi yang tersedia.' },
+    { number: 2, title: 'Isi Identitas Peminjam', description: 'Lengkapi data diri sesuai kategori peminjam, baik dari dalam sekolah maupun luar sekolah.' },
+    { number: 3, title: 'Tentukan Jumlah Buku', description: 'Pilih berapa buku yang ingin dipinjam sesuai stok dan ketentuan.' },
+    { number: 4, title: 'Konfirmasi Peminjaman', description: 'Periksa kembali data Anda, lalu klik tombol Lanjutkan untuk menyelesaikan proses.' },
+    { number: 5, title: 'Selesai!', description: 'Ikuti informasi peminjaman dan jangan lupa mengembalikan buku sesuai tanggal yang ditentukan.' },
+  ]
+
+  return (
+    <section className="borrowing-guide-page">
+      <header className="borrowing-guide-header">
+        <span><BookOpen size={42} /></span>
+        <h1>Panduan Peminjaman</h1>
+        <p>Ikuti langkah-langkah berikut untuk meminjam buku dengan mudah!</p>
+      </header>
+      <div className="borrowing-guide-card">
+        <div className="borrowing-guide-steps">
+          {steps.map(({ number, title, description }) => (
+            <article className="borrowing-guide-step" key={number}>
+              <span className="borrowing-guide-number">{number}</span>
+              <div><h2>{title}</h2><p>{description}</p></div>
+            </article>
+          ))}
+        </div>
+        <aside className="borrowing-guide-illustration" aria-hidden="true">
+          <span className="borrowing-guide-bubble">Mudah, cepat,<br />dan tepat!</span>
+          <img className="borrowing-guide-girl" src={borrowingGuideGirl} alt="" />
+        </aside>
+      </div>
+    </section>
+  )
 }
 
 function BookSection({ title, subtitle, action, books: sectionBooks, onOpen }: {
@@ -554,18 +638,29 @@ function DetailPage({ book, favorite, onFavorite, setPage }: { book: Book; favor
   )
 }
 
-function BorrowerIdentityPage({ book, category, onBack }: {
+function BorrowerIdentityPage({ book, category, onBack, onContinue }: {
   book: Book
   category: UserCategory
   onBack: () => void
+  onContinue: (identity: BorrowerIdentity) => void
 }) {
   const [name, setName] = useState('')
   const [nis, setNis] = useState('')
   const [studentClass, setStudentClass] = useState('')
+  const [identityNumber, setIdentityNumber] = useState('')
   const [schoolOrigin, setSchoolOrigin] = useState('')
   const [quantity, setQuantity] = useState(1)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [completed, setCompleted] = useState(false)
+
+  useEffect(() => {
+    setErrors({})
+    setCompleted(false)
+    setNis('')
+    setStudentClass('')
+    setIdentityNumber('')
+    setSchoolOrigin('')
+  }, [category])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -574,46 +669,68 @@ function BorrowerIdentityPage({ book, category, onBack }: {
     if (category === 'student') {
       if (!nis.trim()) nextErrors.nis = 'NIS wajib diisi untuk siswa/i SMK PGRI Wlingi.'
       if (!studentClass.trim()) nextErrors.studentClass = 'Kelas wajib diisi untuk siswa/i SMK PGRI Wlingi.'
-    } else if (!schoolOrigin.trim()) {
-      nextErrors.schoolOrigin = 'Asal sekolah wajib diisi untuk pengunjung luar sekolah.'
+    } else {
+      if (!identityNumber.trim()) nextErrors.identityNumber = 'Nomor identitas wajib diisi.'
+      if (!schoolOrigin.trim()) nextErrors.schoolOrigin = 'Asal instansi/sekolah wajib diisi.'
     }
     if (quantity < 1 || quantity > book.stock) nextErrors.quantity = `Jumlah buku harus antara 1 dan ${book.stock}.`
     setErrors(nextErrors)
-    setCompleted(Object.keys(nextErrors).length === 0)
+    if (Object.keys(nextErrors).length > 0) {
+      setCompleted(false)
+      return
+    }
+
+    const identity: BorrowerIdentity = category === 'student'
+      ? { category, name: name.trim(), nis: nis.trim(), studentClass: studentClass.trim(), quantity, bookId: book.id }
+      : { category, name: name.trim(), identityNumber: identityNumber.trim(), schoolOrigin: schoolOrigin.trim(), quantity, bookId: book.id }
+    onContinue(identity)
+    setCompleted(true)
   }
 
   return (
     <div className="standard-page borrower-page">
-      <button type="button" className="detail-back" onClick={onBack}><ArrowLeft size={18} /> Kembali ke Detail Buku</button>
-      <h1 className="borrower-title">Identitas Peminjam</h1>
-      <div className="borrower-hero-art" aria-hidden="true">
-        <span className="borrower-hero-card"><UserRound size={48} /></span>
-        <span className="borrower-hero-book"><BookOpen size={58} /></span>
-      </div>
-      <div className="borrower-book-info">
-        <BookOpen size={21} />
-        <span><small>Buku yang dipilih</small><strong>{book.title}</strong><em>Stok tersedia: {book.stock} buku</em></span>
-      </div>
+      <div className="borrower-decoration borrower-decoration-left" aria-hidden="true"><BookOpen size={86} /></div>
+      <div className="borrower-decoration borrower-decoration-right" aria-hidden="true"><BookOpen size={92} /></div>
+      <button type="button" className="borrower-back" onClick={onBack}><ArrowLeft size={18} /> Kembali</button>
+      <header className="borrower-header">
+        <span className="borrower-header-icon"><BookOpen size={42} /></span>
+        <h1 className="borrower-title">Identitas Peminjam</h1>
+        <p>Lengkapi identitas Anda untuk melanjutkan proses peminjaman buku.</p>
+      </header>
+      <section className="borrower-book-info">
+        <div className="borrower-book-art" aria-hidden="true"><BookOpen size={48} /><span /><span /></div>
+        <div className="borrower-book-copy">
+          <small>Buku Pilihan Anda</small>
+          <strong>{book.title}</strong>
+          <span className="borrower-book-isbn">ISBN {book.isbn}</span>
+          <em>Stok tersedia: {book.stock} buku</em>
+        </div>
+      </section>
       <form className="borrower-form" onSubmit={submit} noValidate>
         <div className="borrower-form-heading">
-          <span><UserRound size={20} /></span>
-          <div><h2>Lengkapi identitas peminjam</h2><p>Data ini digunakan untuk proses peminjaman buku.</p></div>
+          <span><UserRound size={22} /></span>
+          <h2>Form Identitas Peminjam</h2>
         </div>
-        <label>
-          Nama siswa / peminjam
-          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Masukkan nama lengkap" autoComplete="name" />
-          {errors.name && <small className="form-error">{errors.name}</small>}
-        </label>
-        {category === 'student' ? (
-          <div className="borrower-field-grid">
-            <label>NIS<input value={nis} onChange={(event) => setNis(event.target.value)} placeholder="Masukkan NIS" inputMode="numeric" />{errors.nis && <small className="form-error">{errors.nis}</small>}</label>
-            <label>Kelas<input value={studentClass} onChange={(event) => setStudentClass(event.target.value)} placeholder="Contoh: X RPL 1" />{errors.studentClass && <small className="form-error">{errors.studentClass}</small>}</label>
-          </div>
-        ) : (
-          <label>Asal sekolah<input value={schoolOrigin} onChange={(event) => setSchoolOrigin(event.target.value)} placeholder="Masukkan asal sekolah" />{errors.schoolOrigin && <small className="form-error">{errors.schoolOrigin}</small>}</label>
-        )}
+        <div className="borrower-fields">
+          <label>
+            Nama Lengkap
+            <input name="borrowerName" value={name} onChange={(event) => setName(event.target.value)} placeholder="Masukkan nama lengkap" autoComplete="name" required aria-invalid={Boolean(errors.name)} />
+            {errors.name && <small className="form-error">{errors.name}</small>}
+          </label>
+          {category === 'student' ? (
+            <>
+              <label>NIS<input name="nis" value={nis} onChange={(event) => setNis(event.target.value)} placeholder="Masukkan NIS" inputMode="numeric" required aria-invalid={Boolean(errors.nis)} />{errors.nis && <small className="form-error">{errors.nis}</small>}</label>
+              <label>Kelas<input name="studentClass" value={studentClass} onChange={(event) => setStudentClass(event.target.value)} placeholder="Contoh: X RPL 1" required aria-invalid={Boolean(errors.studentClass)} />{errors.studentClass && <small className="form-error">{errors.studentClass}</small>}</label>
+            </>
+          ) : (
+            <>
+              <label>Nomor Identitas (KTP / Kartu Pelajar)<input name="identityNumber" value={identityNumber} onChange={(event) => setIdentityNumber(event.target.value)} placeholder="Masukkan nomor identitas" required aria-invalid={Boolean(errors.identityNumber)} />{errors.identityNumber && <small className="form-error">{errors.identityNumber}</small>}</label>
+              <label>Asal Instansi/Sekolah<input name="schoolOrigin" value={schoolOrigin} onChange={(event) => setSchoolOrigin(event.target.value)} placeholder="Masukkan asal instansi/sekolah" required aria-invalid={Boolean(errors.schoolOrigin)} />{errors.schoolOrigin && <small className="form-error">{errors.schoolOrigin}</small>}</label>
+            </>
+          )}
+        </div>
         <div className="borrower-quantity">
-          <div><strong>Jumlah buku yang dipinjam</strong><small>Maksimal {book.stock} buku sesuai stok tersedia</small></div>
+          <div><strong>Jumlah Buku<br />yang Dipinjam</strong></div>
           <div className="quantity-control">
             <button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} disabled={quantity <= 1} aria-label="Kurangi jumlah buku"><Minus size={19} /></button>
             <output aria-live="polite">{quantity}</output>
