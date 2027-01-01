@@ -157,6 +157,7 @@ export default function PimpinanApp() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarAccountMenuOpen, setSidebarAccountMenuOpen] = useState(false)
+  const [topbarAccountMenuOpen, setTopbarAccountMenuOpen] = useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [search, setSearch] = useState('')
   const activeMenu = getMenu(location.pathname)
@@ -168,10 +169,12 @@ export default function PimpinanApp() {
     navigate(path)
     setSidebarOpen(false)
     setSidebarAccountMenuOpen(false)
+    setTopbarAccountMenuOpen(false)
   }
 
   function requestSignOut() {
     setSidebarAccountMenuOpen(false)
+    setTopbarAccountMenuOpen(false)
     setLogoutConfirmOpen(true)
   }
 
@@ -210,26 +213,35 @@ export default function PimpinanApp() {
             <button type="button" role="menuitem" onClick={() => goTo('/pimpinan/profile')}><UserRound size={17} /> Profil Saya</button>
             <button type="button" role="menuitem" onClick={requestSignOut}><LogOut size={17} /> Keluar</button>
           </div>}
-          <button type="button" className="leader-sidebar-account" aria-haspopup="menu" aria-expanded={sidebarAccountMenuOpen} onClick={() => setSidebarAccountMenuOpen((open) => !open)}>
+          <button type="button" className="leader-sidebar-account" aria-haspopup="menu" aria-expanded={sidebarAccountMenuOpen} onClick={() => { setTopbarAccountMenuOpen(false); setSidebarAccountMenuOpen((open) => !open) }}>
             <span className="leader-avatar">PJ</span><span><strong>Budi Santoso</strong><small>Pimpinan</small></span><ChevronDown size={16} />
           </button>
         </div>
       </aside>
 
       <main className="leader-main">
-        {(activeMenu === 'dashboard' || activeMenu === 'profile')
+        {activeMenu === 'dashboard'
           ? <header className="leader-topbar">
               <button type="button" className="leader-menu-toggle" aria-label="Buka menu" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button>
               <label className="leader-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari anggota, buku..." aria-label="Cari anggota atau buku" /><kbd>Ctrl K</kbd></label>
               <div className="leader-topbar-right">
                 <button type="button" className="leader-notification" aria-label="Notifikasi"><Bell size={19} /><i /></button>
-                <div className="leader-user-button">
-                  <span className="leader-avatar">PJ</span><span><strong>Budi Santoso</strong><small>Pimpinan</small></span><ChevronDown size={16} />
+                <div className="leader-topbar-account-wrap">
+                  {topbarAccountMenuOpen && <div className="leader-topbar-account-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => goTo('/pimpinan/profile')}><UserRound size={16} /> Profil Saya</button>
+                    <button type="button" role="menuitem" onClick={requestSignOut}><LogOut size={16} /> Keluar</button>
+                  </div>}
+                  <button type="button" className={`leader-user-button ${topbarAccountMenuOpen ? 'is-open' : ''}`} aria-haspopup="menu" aria-expanded={topbarAccountMenuOpen} onClick={() => { setSidebarAccountMenuOpen(false); setTopbarAccountMenuOpen((open) => !open) }}>
+                    <span className="leader-avatar">PJ</span><span><strong>Budi Santoso</strong><small>Pimpinan</small></span><ChevronDown size={16} />
+                  </button>
                 </div>
               </div>
             </header>
           : <header className="leader-menu-only-topbar">
               <button type="button" className="leader-menu-toggle" aria-label="Buka menu" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button>
+              <button type="button" className="leader-mobile-topbar-brand" onClick={() => goTo('/pimpinan/dashboard')} aria-label="PustakaIn dashboard">
+                <span className="leader-mobile-topbar-brand-icon"><BookOpen size={18} /></span><strong>Pustaka<span>In</span></strong>
+              </button>
             </header>}
 
         <div className="leader-content">
@@ -1146,12 +1158,12 @@ function LeaderBooksPage({ search: globalSearch }: { search: string }) {
           <table className="leader-collection-table">
             <thead><tr><th>Judul Buku</th><th>Penulis</th><th>Kategori</th><th>Tahun Terbit</th><th>Status</th><th><span className="leader-visually-hidden">Aksi</span></th></tr></thead>
             <tbody>{filteredBooks.map((book) => <tr key={book.title}>
-              <td><span className="leader-book-title-cell"><i className={`leader-book-cover ${book.cover}`}><BookOpen size={17} /></i><strong>{book.title}</strong></span></td>
-              <td>{book.author}</td>
-              <td><span className={`leader-book-category ${book.cover}`}>{book.category}</span></td>
-              <td>{book.year}</td>
-              <td><span className={`leader-book-status ${book.status === 'Tersedia' ? 'available' : 'borrowed'}`}><i />{book.status}</span></td>
-              <td><button type="button" className="leader-book-detail-button" onClick={() => navigate(`/pimpinan/books/${book.id}`)}><Eye size={15} /> Detail</button></td>
+              <td data-label="Judul Buku"><span className="leader-book-title-cell"><i className={`leader-book-cover ${book.cover}`}><BookOpen size={17} /></i><strong>{book.title}</strong></span></td>
+              <td data-label="Penulis">{book.author}</td>
+              <td data-label="Kategori"><span className={`leader-book-category ${book.cover}`}>{book.category}</span></td>
+              <td data-label="Tahun Terbit">{book.year}</td>
+              <td data-label="Status"><span className={`leader-book-status ${book.status === 'Tersedia' ? 'available' : 'borrowed'}`}><i />{book.status}</span></td>
+              <td data-label="Aksi"><button type="button" className="leader-book-detail-button" onClick={() => navigate(`/pimpinan/books/${book.id}`)}><Eye size={15} /> Detail</button></td>
             </tr>)}
               {!filteredBooks.length && <tr><td className="leader-no-results" colSpan={6}>Tidak ada buku yang sesuai dengan filter.</td></tr>}
             </tbody>
