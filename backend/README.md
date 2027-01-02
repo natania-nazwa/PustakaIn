@@ -56,3 +56,28 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Pendaftaran Anggota PustakaIn
+
+The public QR on the member page opens `/pendaftaran-anggota`. Form submissions are validated and saved as `pending` in Laravel's `member_registrations` table. Only authenticated users with the `pustakawan` role can review, approve, or reject registrations.
+
+After configuring the database, run:
+
+```powershell
+php artisan migrate
+php artisan librarian:create pustakawan@example.sch.id "Nama Pustakawan"
+```
+
+The command prompts for a password and requires at least 12 characters. It creates or updates the librarian account; librarian accounts cannot be self-registered through the public site.
+
+To send approval and rejection emails, configure the Laravel mail environment (`MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, `MAIL_FROM_ADDRESS`, and `MAIL_FROM_NAME`). `MAIL_MAILER=log` is useful for local development; it writes email output to the Laravel log instead of delivering it.
+
+## Frontend and QR access
+
+The frontend's development API proxy targets `http://127.0.0.1:8001` by default. Start Laravel with `php artisan serve --port=8001`, or override `VITE_API_PROXY_TARGET` when Laravel runs elsewhere. The QR encodes the frontend's current origin, so when testing from a phone, open the Vite site through the computer's LAN IP (not `localhost`) and allow Vite to accept LAN connections:
+
+```powershell
+npm run dev -- --host 0.0.0.0
+```
+
+In production, serve the frontend and Laravel API on the same origin or configure a reverse proxy so `/api` reaches Laravel.
