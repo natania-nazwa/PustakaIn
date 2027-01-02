@@ -59,7 +59,9 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 ## Pendaftaran Anggota PustakaIn
 
-The public QR on the member page opens `/pendaftaran-anggota`. Form submissions are validated and saved as `pending` in Laravel's `member_registrations` table. Only authenticated users with the `pustakawan` role can review, approve, or reject registrations.
+All account types use the shared `POST /api/login` endpoint. The backend identifies the account role (`anggota`, `pustakawan`, or `pimpinan`) and returns it for role-based navigation. Accounts must exist in the `users` table with a hashed password and the correct role.
+
+The public QR on the member page opens `/pendaftaran-anggota`. Form submissions require a valid email address and are saved as `pending` in Laravel's `member_registrations` table. Only authenticated users with the `pustakawan` role can review, approve, or reject registrations. On approval or rejection, the applicant receives an email with the decision; approval messages include the member number and frontend login link.
 
 After configuring the database, run:
 
@@ -70,7 +72,7 @@ php artisan librarian:create pustakawan@example.sch.id "Nama Pustakawan"
 
 The command prompts for a password and requires at least 12 characters. It creates or updates the librarian account; librarian accounts cannot be self-registered through the public site.
 
-To send approval and rejection emails, configure the Laravel mail environment (`MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, `MAIL_FROM_ADDRESS`, and `MAIL_FROM_NAME`). `MAIL_MAILER=log` is useful for local development; it writes email output to the Laravel log instead of delivering it.
+To deliver approval and rejection emails, configure the Laravel mail environment (`MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, `MAIL_FROM_ADDRESS`, and `MAIL_FROM_NAME`) and set `FRONTEND_URL` to the frontend's public address. `MAIL_MAILER=log` is useful for local development; it writes email output to the Laravel log instead of delivering it.
 
 ## Frontend and QR access
 

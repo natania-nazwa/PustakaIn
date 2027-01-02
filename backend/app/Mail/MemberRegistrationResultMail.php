@@ -23,8 +23,8 @@ class MemberRegistrationResultMail extends Mailable
     {
         return new Envelope(
             subject: $this->status === 'approved'
-                ? 'Pendaftaran anggota PustakaIn disetujui'
-                : 'Informasi hasil pendaftaran anggota PustakaIn',
+                ? 'Konfirmasi Penerimaan Anggota Perpustakaan PustakaIn'
+                : 'Informasi Status Pendaftaran Anggota PustakaIn',
         );
     }
 
@@ -32,6 +32,9 @@ class MemberRegistrationResultMail extends Mailable
     {
         return new Content(
             view: 'emails.member-registration-result',
+            with: [
+                'loginUrl' => rtrim((string) config('app.frontend_url'), '/').'/login',
+            ],
         );
     }
 }

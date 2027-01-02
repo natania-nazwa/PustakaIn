@@ -33,7 +33,7 @@ class MemberRegistrationFlowTest extends TestCase
         $this->postJson('/api/member-registrations', [
             'name' => 'Ayu Pratiwi',
         ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['identity_number', 'gender', 'date_of_birth', 'user_type', 'phone', 'address']);
+            ->assertJsonValidationErrors(['identity_number', 'gender', 'date_of_birth', 'user_type', 'phone', 'email', 'address']);
     }
 
     public function test_rejected_applicant_can_resubmit_their_registration(): void
@@ -57,26 +57,16 @@ class MemberRegistrationFlowTest extends TestCase
         ]);
     }
 
-    public function test_email_is_optional_and_missing_email_is_reported_to_the_librarian(): void
+    public function test_email_is_required_for_public_registration(): void
     {
-        Mail::fake();
         $registrationData = $this->validRegistration();
         unset($registrationData['email']);
 
-        $created = $this->postJson('/api/member-registrations', $registrationData)
-            ->assertCreated()
-            ->json('data.reference');
-        $registration = MemberRegistration::query()->whereNull('email')->firstOrFail();
-        Sanctum::actingAs(User::factory()->create(['role' => 'pustakawan']));
+        $this->postJson('/api/member-registrations', $registrationData)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email']);
 
-        $this->patchJson("/api/librarian/member-registrations/{$registration->id}", [
-            'status' => 'approved',
-        ])->assertOk()
-            ->assertJsonPath('notification_sent', false)
-            ->assertJsonPath('message', 'Status diperbarui. Pendaftar tidak mencantumkan email untuk menerima pemberitahuan.');
-
-        $this->assertSame('REG-000001', $created);
-        Mail::assertNothingSent();
+        $this->assertDatabaseCount('member_registrations', 0);
     }
 
     public function test_only_librarians_can_review_registrations(): void
@@ -100,7 +90,8 @@ class MemberRegistrationFlowTest extends TestCase
             ->assertJsonPath('notification_sent', true);
 
         Mail::assertSent(MemberRegistrationResultMail::class, fn (MemberRegistrationResultMail $mail): bool => $mail->status === 'approved'
-            && $mail->memberNumber === 'AG-000001');
+            && $mail->memberNumber === 'AG-000001'
+            && $mail->content()->with['loginUrl'] === 'http://localhost:5173/login');
     }
 
     public function test_librarian_can_reject_registration_with_a_reason_and_email_it(): void
@@ -148,6 +139,24 @@ class MemberRegistrationFlowTest extends TestCase
         $this->withToken($response->json('token'))
             ->getJson('/api/librarian/member-registrations')
             ->assertOk();
+    }
+
+    public function test_unified_login_returns_the_role_of_each_valid_account(): void
+    {
+        foreach (['anggota', 'pustakawan', 'pimpinan'] as $role) {
+            User::factory()->create([
+                'email' => "{$role}@pustakain.test",
+                'password' => Hash::make('a-safe-password'),
+                'role' => $role,
+            ]);
+
+            $this->postJson('/api/login', [
+                'email' => "{$role}@pustakain.test",
+                'password' => 'a-safe-password',
+            ])->assertOk()
+                ->assertJsonPath('role', $role)
+                ->assertJsonStructure(['token', 'name', 'role']);
+        }
     }
 
     private function validRegistration(): array

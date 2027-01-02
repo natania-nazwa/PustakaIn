@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\LibrarianAuthController;
 use App\Http\Controllers\Api\MemberRegistrationController;
 use Illuminate\Http\Request;
@@ -9,6 +10,8 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
+Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:5,1');
+Route::post('/logout', [AuthController::class, 'destroy'])->middleware('auth:sanctum');
 Route::post('/librarian/login', [LibrarianAuthController::class, 'store'])->middleware('throttle:5,1');
 Route::post('/member-registrations', [MemberRegistrationController::class, 'store'])->middleware('throttle:5,1');
 

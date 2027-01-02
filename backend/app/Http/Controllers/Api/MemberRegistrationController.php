@@ -33,7 +33,7 @@ class MemberRegistrationController extends Controller
             'institution' => ['nullable', 'string', 'max:180'],
             'class_or_job' => ['nullable', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:24', 'regex:/^[0-9+().\\s-]{8,24}$/'],
-            'email' => ['nullable', 'email', 'max:254'],
+            'email' => ['required', 'email', 'max:254'],
             'address' => ['required', 'string', 'max:2000'],
         ]);
         $registration = DB::transaction(function () use ($validated): MemberRegistration {
