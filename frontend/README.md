@@ -1,16 +1,26 @@
-# React + Vite
+# PustakaIn Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Development
 
-Currently, two official plugins are available:
+Start the Laravel API from `backend` on port `8001`, then run the frontend:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```powershell
+php artisan serve --port=8001
+npm install
+npm run dev
+```
 
-## React Compiler
+The Vite development server proxies `/api` requests to `http://127.0.0.1:8001`. Set `VITE_API_PROXY_TARGET` if Laravel uses a different address.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The member-registration QR points to `/pendaftaran-anggota` on the current frontend origin. To scan the QR from a phone during development, start Vite with `npm run dev -- --host 0.0.0.0` and open the site using the computer's LAN IP instead of `localhost`.
 
-## Expanding the Oxlint configuration
+## Production
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Serve the frontend and Laravel API on the same origin, or configure a reverse proxy that forwards `/api` requests to Laravel.
+
+## Checks
+
+```powershell
+npm run build
+npm run lint
+```

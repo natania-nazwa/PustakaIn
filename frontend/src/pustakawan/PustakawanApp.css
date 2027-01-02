@@ -8492,3 +8492,151 @@
     grid-template-columns: 1fr;
   }
 }
+
+.librarian-api-feedback {
+  margin: 0 0 16px;
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1px solid;
+  border-radius: 9px;
+}
+
+.librarian-api-feedback.success {
+  color: #226b4b;
+  border-color: #cdebd9;
+  background: #f0faf4;
+}
+
+.librarian-api-feedback.warning {
+  color: #8c5a1d;
+  border-color: #f0dfbd;
+  background: #fff9ec;
+}
+
+.librarian-api-feedback.error {
+  color: #a33a4b;
+  border-color: #f1cdd3;
+  background: #fff5f6;
+}
+
+.librarian-api-feedback button {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  border: 0;
+  border-radius: 6px;
+  background: #ffffffa6;
+}
+
+.member-detail-action {
+  min-height: 32px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #396ac1;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid #dce8fb;
+  border-radius: 8px;
+  background: #f4f8ff;
+}
+
+.member-detail-action:hover {
+  background: #eaf2ff;
+}
+
+.member-registration-detail {
+  width: min(100%, 650px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.member-registration-detail-grid {
+  margin: 18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.member-registration-detail-grid > div {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid #e8edf5;
+  border-radius: 9px;
+  background: #f9fbfe;
+}
+
+.member-registration-detail-grid dt {
+  margin-bottom: 5px;
+  color: #8995a8;
+  font-size: 10px;
+}
+
+.member-registration-detail-grid dd {
+  margin: 0;
+  color: #33425d;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.member-registration-detail-grid .member-registration-address {
+  grid-column: 1 / -1;
+}
+
+.member-rejection-explanation {
+  margin: 0;
+  color: #7d899d;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.dialog-form textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 10px;
+  color: #364966;
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid #dfe6f0;
+  border-radius: 7px;
+  background: #fff;
+  resize: vertical;
+}
+
+.dialog-form textarea:focus {
+  border-color: #8eb0f4;
+  outline: 0;
+  box-shadow: 0 0 0 3px #2867e815;
+}
+
+.auth-submit:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+@media (max-width: 560px) {
+  .member-registration-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .member-registration-detail-grid .member-registration-address {
+    grid-column: auto;
+  }
+
+  .member-verification-actions .member-detail-action {
+    min-height: 28px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+}

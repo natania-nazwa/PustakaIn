@@ -179,6 +179,7 @@ export default function PimpinanApp() {
   }
 
   function signOut() {
+    localStorage.removeItem('pustakain-librarian-token')
     localStorage.removeItem('pustakain-pustakawan-session')
     localStorage.removeItem('pustakain-session-role')
     setLogoutConfirmOpen(false)

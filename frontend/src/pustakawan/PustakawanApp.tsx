@@ -29,7 +29,6 @@ import {
   Info,
   Landmark,
   LayoutDashboard,
-  LibraryBig,
   LockKeyhole,
   MapPin,
   Mail,
@@ -56,6 +55,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { readApprovedMembers, subscribeToApprovedMembers, writeApprovedMembers } from '../shared/approvedMembers'
 import type { ApprovedMemberRecord } from '../shared/approvedMembers'
+import { apiRequest, librarianTokenKey } from '../shared/api'
 import { getLoanStatus, readLoanRecords, subscribeToLoanRecords, writeLoanRecords } from '../shared/loanRecords'
 import type { LoanRecord as Loan } from '../shared/loanRecords'
 import { formatIsoDate, getLocalIsoDate, getReturnDelayDays, readReturnRecords, subscribeToReturnRecords, toIsoDate, writeReturnRecords } from '../shared/returnRecords'
@@ -106,9 +106,55 @@ type Member = {
   id: number
   name: string
   email: string
-  type: 'Siswa' | 'Staf' | 'Eksternal'
+  type: 'Siswa' | 'Guru' | 'Staf' | 'Mahasiswa' | 'Umum' | 'Eksternal'
   number: string
   status: 'Aktif' | 'Menunggu' | 'Ditolak'
+  registrationId?: number
+  identityNumber?: string
+  gender?: string
+  dateOfBirth?: string
+  institution?: string
+  classOrJob?: string
+  phone?: string
+  address?: string
+  rejectionReason?: string
+}
+
+type RegistrationRecord = {
+  id: number
+  name: string
+  identity_number: string
+  gender: string
+  date_of_birth: string
+  user_type: Exclude<Member['type'], 'Eksternal'>
+  institution: string | null
+  class_or_job: string | null
+  phone: string
+  email: string | null
+  address: string
+  status: 'pending' | 'approved' | 'rejected'
+  member_number: string | null
+  rejection_reason: string | null
+}
+
+function mapRegistration(record: RegistrationRecord): Member {
+  return {
+    id: -record.id,
+    registrationId: record.id,
+    name: record.name,
+    email: record.email ?? '',
+    type: record.user_type,
+    number: record.member_number ?? record.class_or_job ?? record.identity_number,
+    status: record.status === 'approved' ? 'Aktif' : record.status === 'rejected' ? 'Ditolak' : 'Menunggu',
+    identityNumber: record.identity_number,
+    gender: record.gender,
+    dateOfBirth: record.date_of_birth,
+    institution: record.institution ?? undefined,
+    classOrJob: record.class_or_job ?? undefined,
+    phone: record.phone,
+    address: record.address,
+    rejectionReason: record.rejection_reason ?? undefined,
+  }
 }
 
 type Transaction = {
@@ -274,13 +320,23 @@ const menuTitles: Record<MenuId, string> = {
 
 const authKey = 'pustakain-pustakawan-session'
 const roleKey = 'pustakain-session-role'
+const librarianNameKey = 'pustakain-librarian-name'
 
 function readAuth() {
   try {
     return localStorage.getItem(authKey) === 'signed-in'
-      && localStorage.getItem(roleKey) !== 'pimpinan'
+      && localStorage.getItem(roleKey) === 'pustakawan'
+      && Boolean(localStorage.getItem(librarianTokenKey))
   } catch {
     return false
+  }
+}
+
+function readLibrarianName() {
+  try {
+    return localStorage.getItem(librarianNameKey) ?? 'Pustakawan'
+  } catch {
+    return 'Pustakawan'
   }
 }
 
@@ -293,6 +349,7 @@ export default function PustakawanApp() {
   const location = useLocation()
   const routerNavigate = useNavigate()
   const [signedIn, setSignedIn] = useState(readAuth)
+  const [librarianName, setLibrarianName] = useState(readLibrarianName)
   const [mobileSidebar, setMobileSidebar] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
 
@@ -326,6 +383,7 @@ export default function PustakawanApp() {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
   const [searchFilter, setSearchFilter] = useState('')
+  const [apiFeedback, setApiFeedback] = useState<{ message: string; tone: 'error' | 'success' | 'warning' } | null>(null)
   useEffect(() => subscribeToApprovedMembers((records) => {
     setApprovedMembers(records)
     const savedIds = new Set(records.map((member) => member.sourceId))
@@ -333,6 +391,28 @@ export default function PustakawanApp() {
       savedIds.has(member.id) ? { ...member, status: 'Aktif' } : member
     )))
   }), [])
+  useEffect(() => {
+    if (!signedIn) return
+
+    let active = true
+    const refreshRegistrations = () => apiRequest<{ data: RegistrationRecord[] }>('/librarian/member-registrations')
+      .then(({ data }) => {
+        if (active) {
+          setMembers((current) => [...current.filter((member) => member.registrationId === undefined), ...data.map(mapRegistration)])
+          setApiFeedback((current) => current?.tone === 'error' ? null : current)
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setApiFeedback({ message: error instanceof Error ? error.message : 'Data pendaftaran gagal dimuat.', tone: 'error' })
+      })
+    void refreshRegistrations()
+    const refreshInterval = window.setInterval(() => { void refreshRegistrations() }, 30_000)
+
+    return () => {
+      active = false
+      window.clearInterval(refreshInterval)
+    }
+  }, [signedIn])
   useEffect(() => subscribeToLoanRecords((records) => {
     const savedLoanIds = new Set(returnRecords.map((record) => record.id))
     setLoans(records.map((loan) => (
@@ -353,7 +433,11 @@ export default function PustakawanApp() {
     )))
   }), [loans])
   const isRegister = location.pathname.endsWith('/register')
+  useEffect(() => {
+    if (isRegister) routerNavigate('/login', { replace: true })
+  }, [isRegister, routerNavigate])
   const activeMenu = parseMenu(location.pathname)
+  const librarianInitials = librarianName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.slice(0, 1)).join('').toUpperCase()
   const compactTopbar = activeMenu === 'books'
     || activeMenu === 'copies'
     || activeMenu === 'categories'
@@ -375,33 +459,46 @@ export default function PustakawanApp() {
     setTopbarMenuOpen(false)
   }
 
-  function signIn(email: string, password: string, isRegister: boolean) {
+  async function signIn(email: string, password: string, isRegister: boolean): Promise<string | null> {
     if (isRegister) {
-      localStorage.setItem(authKey, 'signed-in')
-      localStorage.setItem(roleKey, 'pustakawan')
-      setSignedIn(true)
-      navigate('/pustakawan/dashboard')
-      return null
+      return 'Akun pustakawan hanya dapat dibuat oleh administrator sistem.'
     }
 
-    if (password !== 'test1234') return 'Email atau kata sandi tidak sesuai.'
-    if (email === 'pustakain@gmail.com') {
+    try {
+      const response = await apiRequest<{ token: string; name: string; role: 'anggota' | 'pustakawan' | 'pimpinan' }>('/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      })
+      localStorage.setItem(librarianTokenKey, response.token)
+      localStorage.setItem(librarianNameKey, response.name)
       localStorage.setItem(authKey, 'signed-in')
-      localStorage.setItem(roleKey, 'pustakawan')
-      setSignedIn(true)
-      navigate('/pustakawan/dashboard')
+      localStorage.setItem(roleKey, response.role)
+      if (response.role === 'pimpinan') {
+        navigate('/pimpinan/dashboard')
+      } else if (response.role === 'anggota') {
+        navigate('/beranda')
+      } else {
+        setLibrarianName(response.name)
+        setSignedIn(true)
+        navigate('/pustakawan/dashboard')
+      }
       return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Email atau kata sandi tidak sesuai.'
     }
-    if (email === 'pimpinan@gmail.com') {
-      localStorage.setItem(authKey, 'signed-in')
-      localStorage.setItem(roleKey, 'pimpinan')
-      navigate('/pimpinan/dashboard')
-      return null
-    }
-    return 'Email atau kata sandi tidak sesuai.'
   }
 
-  function signOut() {
+  async function signOut() {
+    try {
+      await apiRequest<{ message: string }>('/librarian/logout', { method: 'POST' })
+    } catch (error) {
+      setApiFeedback({ message: error instanceof Error ? error.message : 'Logout gagal. Coba lagi.', tone: 'error' })
+      setLogoutConfirmOpen(false)
+      return
+    }
+
+    localStorage.removeItem(librarianTokenKey)
+    localStorage.removeItem(librarianNameKey)
     localStorage.removeItem(authKey)
     localStorage.removeItem(roleKey)
     setSignedIn(false)
@@ -435,16 +532,26 @@ export default function PustakawanApp() {
     if (kind === 'shelves') setShelves(remove)
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!deleteTarget) return
     if (deleteTarget.kind === 'book') {
       setBooks((current) => current.filter((book) => book.id !== deleteTarget.id))
     } else if (deleteTarget.kind === 'copy') {
       setCopies((current) => current.filter((copy) => copy.id !== deleteTarget.id))
     } else if (deleteTarget.kind === 'member') {
-      const updatedApprovedMembers = approvedMembers.filter((member) => member.sourceId !== deleteTarget.id)
-      writeApprovedMembers(updatedApprovedMembers)
-      setApprovedMembers(updatedApprovedMembers)
+      const member = members.find((item) => item.id === deleteTarget.id)
+      if (member?.registrationId !== undefined) {
+        try {
+          await apiRequest<{ message: string }>(`/librarian/member-registrations/${member.registrationId}`, { method: 'DELETE' })
+        } catch (error) {
+          setApiFeedback({ message: error instanceof Error ? error.message : 'Data anggota gagal dihapus.', tone: 'error' })
+          return
+        }
+      } else {
+        const updatedApprovedMembers = approvedMembers.filter((item) => item.sourceId !== deleteTarget.id)
+        writeApprovedMembers(updatedApprovedMembers)
+        setApprovedMembers(updatedApprovedMembers)
+      }
       setMembers((current) => current.filter((member) => member.id !== deleteTarget.id))
     } else {
       deleteCatalogEntry(deleteTarget.kind, deleteTarget.id)
@@ -464,9 +571,40 @@ export default function PustakawanApp() {
     }, ...current])
   }
 
-  function updateMember(id: number, status: Member['status']) {
+  async function updateMember(id: number, status: Member['status'], rejectionReason?: string) {
     const member = members.find((item) => item.id === id)
     if (!member) return
+
+    if (member.registrationId !== undefined) {
+      try {
+        const response = await apiRequest<{
+          data: RegistrationRecord
+          notification_sent: boolean
+          message: string
+        }>(`/librarian/member-registrations/${member.registrationId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: status === 'Aktif' ? 'approved' : 'rejected',
+            rejection_reason: rejectionReason,
+          }),
+        })
+        setMembers((current) => current.map((item) => item.registrationId === member.registrationId ? mapRegistration(response.data) : item))
+        setApiFeedback({
+          message: response.message,
+          tone: response.notification_sent ? 'success' : member.email ? 'warning' : 'success',
+        })
+        addTransaction(
+          member.name,
+          'Pendaftaran anggota',
+          status === 'Aktif' ? 'Pendaftaran disetujui' : 'Pendaftaran ditolak',
+          status,
+        )
+      } catch (error) {
+        setApiFeedback({ message: error instanceof Error ? error.message : 'Status pendaftaran gagal diperbarui.', tone: 'error' })
+      }
+      return
+    }
+
     if (status === 'Aktif' || status === 'Ditolak') {
       const memberCode = `${member.type === 'Siswa' ? 'AG' : member.type === 'Staf' ? 'STF' : 'EXT'}-${String(member.id).padStart(3, '0')}`
       const updatedApprovedMembers: ApprovedMemberRecord[] = status === 'Aktif'
@@ -537,13 +675,7 @@ export default function PustakawanApp() {
 
   if (!signedIn) {
     return (
-      <AuthPage
-        isRegister={isRegister}
-        onChangeMode={(register) => {
-          navigate(register ? '/register' : '/login')
-        }}
-        onSubmit={signIn}
-      />
+      <AuthPage onSubmit={signIn} />
     )
   }
 
@@ -578,8 +710,8 @@ export default function PustakawanApp() {
               <button type="button" role="menuitem" onClick={requestSignOut}><LogOut size={17} /> Keluar</button>
             </div>}
             <button type="button" className={`librarian-account ${profileMenuOpen ? 'is-open' : ''}`} onClick={() => { setTopbarMenuOpen(false); setProfileMenuOpen((open) => !open) }} aria-haspopup="menu" aria-expanded={profileMenuOpen}>
-              <span className="librarian-avatar">SN</span>
-              <span><strong>Siti Nurhaliza</strong><small>Pustakawan</small></span>
+              <span className="librarian-avatar">{librarianInitials}</span>
+              <span><strong>{librarianName}</strong><small>Pustakawan</small></span>
               <ChevronDown size={16} />
             </button>
           </div>
@@ -597,8 +729,8 @@ export default function PustakawanApp() {
               <span className="topbar-divider" />
               <div className="topbar-account-wrap">
                 <button type="button" className={`topbar-account-button ${topbarMenuOpen ? 'is-open' : ''}`} onClick={() => { setProfileMenuOpen(false); setTopbarMenuOpen((open) => !open) }} aria-haspopup="menu" aria-expanded={topbarMenuOpen}>
-                  <span className="topbar-user-avatar">SN</span>
-                  <span className="topbar-user-copy"><strong>Siti Nurhaliza</strong><small>Pustakawan</small></span>
+                  <span className="topbar-user-avatar">{librarianInitials}</span>
+                  <span className="topbar-user-copy"><strong>{librarianName}</strong><small>Pustakawan</small></span>
                   <ChevronDown size={16} className="topbar-chevron" />
                 </button>
                 {topbarMenuOpen && <div className="topbar-account-menu" role="menu">
@@ -611,12 +743,13 @@ export default function PustakawanApp() {
         </header>}
 
         <div className="librarian-content">
+          {apiFeedback && <p className={`librarian-api-feedback ${apiFeedback.tone}`} role={apiFeedback.tone === 'error' ? 'alert' : 'status'}>{apiFeedback.message}<button type="button" onClick={() => setApiFeedback(null)} aria-label="Tutup notifikasi"><X size={15} /></button></p>}
           {activeMenu !== 'profile' && <div className="content-heading">
             <div><span className="content-eyebrow">RUANG KERJA PUSTAKAWAN</span><h1>{menuTitles[activeMenu]}</h1><p>Kelola layanan perpustakaan dengan mudah dan efisien.</p></div>
             <span className="today-label">Rabu, 31 Desember 2026</span>
           </div>}
 
-          {activeMenu === 'dashboard' && <Dashboard books={books} members={members} loans={loans} transactions={transactions} navigate={navigate} />}
+          {activeMenu === 'dashboard' && <Dashboard name={librarianName} books={books} members={members} loans={loans} transactions={transactions} navigate={navigate} />}
           {activeMenu === 'books' && <BooksPage books={books} onAdd={() => setBookDialog(null)} onEdit={setBookDialog} onPreview={setPreviewBook} onDelete={(book) => setDeleteTarget({ kind: 'book', id: book.id, name: book.title })} />}
           {activeMenu === 'copies' && <CopiesPage copies={copies} books={books} setCopies={setCopies} onDelete={(copy) => setDeleteTarget({ kind: 'copy', id: copy.id, name: copy.code })} />}
           {activeMenu === 'categories' && <CategoriesPage entries={categories} books={books} onSave={(entry) => saveCatalogEntry('categories', entry)} onDelete={(entry) => setDeleteTarget({ kind: 'categories', id: entry.id, name: entry.name })} />}
@@ -648,30 +781,35 @@ function BrandMark() {
   return <span className="auth-brand"><span className="auth-brand-icon"><BookOpen size={29} /></span><span className="auth-brand-copy"><strong>Pustaka<span>In</span></strong><small>Tekan, Bicara, Temukan Buku</small></span></span>
 }
 
-function AuthPage({ isRegister, onChangeMode, onSubmit }: { isRegister: boolean; onChangeMode: (register: boolean) => void; onSubmit: (email: string, password: string, isRegister: boolean) => string | null }) {
-  const [name, setName] = useState('')
+function AuthPage({ onSubmit }: { onSubmit: (email: string, password: string, isRegister: boolean) => Promise<string | null> }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isRegister && !name.trim()) {
-      setError('Nama lengkap perlu diisi.')
-      return
-    }
     if (!email.includes('@') || password.length < 6) {
       setError('Masukkan email yang valid dan kata sandi minimal 6 karakter.')
       return
     }
-    const submitError = onSubmit(email.trim().toLocaleLowerCase('id'), password, isRegister)
-    setError(submitError ?? '')
+    setSubmitting(true)
+    setError('')
+    try {
+      const submitError = await onSubmit(email.trim().toLocaleLowerCase('id'), password, false)
+      setError(submitError ?? '')
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Login gagal. Coba lagi.')
+    } finally {
+      setSubmitting(false)
+    }
   }
   return (
     <main className="auth-screen">
       <section className="auth-visual">
         <BrandMark />
-        <div className="auth-visual-copy"><span>RUANG KERJA PUSTAKAWAN</span><h1>Kelola perpustakaan,<br />inspirasi lebih banyak.</h1><p>Satu ruang untuk merawat koleksi dan membantu setiap pembaca menemukan buku terbaik.</p></div>
+        <div className="auth-visual-copy"><span>AKSES PUSTAKAIN</span><h1>Semua layanan,<br />satu akun.</h1><p>Masuk sebagai anggota, pustakawan, atau pimpinan untuk melanjutkan ke layanan sesuai peran Anda.</p></div>
         <div className="auth-illustration">
           <span className="auth-bookshelf" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
           <span className="auth-plant" aria-hidden="true"><i /><i /><i /><b /></span>
@@ -688,20 +826,17 @@ function AuthPage({ isRegister, onChangeMode, onSubmit }: { isRegister: boolean;
         <div className="auth-card">
           <span className="auth-card-emblem"><BookOpen size={30} /></span>
           <div className="auth-form-wrap">
-          <h2>{isRegister ? 'Buat akun baru' : 'Selamat datang kembali!'}</h2>
-          <p className="auth-intro">{isRegister ? 'Daftarkan akun pustakawan untuk mengelola perpustakaan.' : 'Masuk untuk melanjutkan pengelolaan perpustakaan.'}</p>
+          <h2>Selamat datang kembali!</h2>
+          <p className="auth-intro">Masuk untuk membuka layanan sesuai peran akun Anda.</p>
           <form onSubmit={handleSubmit} className="auth-form">
-            {isRegister && <label>Nama lengkap<input value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Siti Nurhaliza" autoComplete="name" /></label>}
-            <label className="auth-input-label">Email<span className="auth-input-wrap"><Mail size={18} /><input value={email} onChange={(event) => setEmail(event.target.value)} type="email" placeholder="nama@sekolah.sch.id" autoComplete="email" /></span></label>
-            <div className="password-field"><label htmlFor="auth-password">Kata sandi</label><span className="password-input-wrap"><LockKeyhole size={17} /><input id="auth-password" value={password} onChange={(event) => setPassword(event.target.value)} type={showPassword ? 'text' : 'password'} placeholder="Masukkan kata sandi" autoComplete={isRegister ? 'new-password' : 'current-password'} /><button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></div>
-            {!isRegister && <button type="button" className="auth-forgot" onClick={() => setError('Hubungi administrator perpustakaan untuk mengatur ulang kata sandi.')}>Lupa kata sandi?</button>}
+            <label className="auth-input-label">Email<span className="auth-input-wrap"><Mail size={18} /><input required value={email} onChange={(event) => setEmail(event.target.value)} type="email" placeholder="nama@sekolah.sch.id" autoComplete="username" /></span></label>
+            <div className="password-field"><label htmlFor="auth-password">Kata sandi</label><span className="password-input-wrap"><LockKeyhole size={17} /><input required id="auth-password" value={password} onChange={(event) => setPassword(event.target.value)} type={showPassword ? 'text' : 'password'} placeholder="Masukkan kata sandi" autoComplete="current-password" /><button type="button" className="password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></div>
+            <button type="button" className="auth-forgot" onClick={() => setError('Hubungi administrator perpustakaan untuk mengatur ulang kata sandi.')}>Lupa kata sandi?</button>
             {error && <p className="auth-error" role="alert">{error}</p>}
-            <button className="auth-submit" type="submit">{isRegister ? 'Daftar sebagai Pustakawan' : 'Masuk ke Dashboard'} <ArrowRight size={17} /></button>
+            <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? 'Memeriksa akun...' : 'Masuk ke PustakaIn'} <ArrowRight size={17} /></button>
           </form>
-          <div className="auth-divider"><span>atau</span></div>
-          <button type="button" className="auth-secondary" onClick={() => { setError(''); onChangeMode(!isRegister) }}><LibraryBig size={16} /> {isRegister ? 'Masuk ke akun' : 'Daftar sekarang'}</button>
-          {!isRegister && <p className="auth-demo-note">Demo pustakawan: pustakain@gmail.com · demo pimpinan: pimpinan@gmail.com · kata sandi: test1234</p>}
-          <p className="auth-security"><ShieldCheck size={14} /> Data Anda aman dan hanya disimpan di browser ini.</p>
+          <p className="auth-demo-note">Gunakan akun yang telah dibuat untuk Anda.</p>
+          <p className="auth-security"><ShieldCheck size={14} /> Peran akun diverifikasi oleh server.</p>
           </div>
         </div>
       </section>
@@ -709,7 +844,8 @@ function AuthPage({ isRegister, onChangeMode, onSubmit }: { isRegister: boolean;
   )
 }
 
-function Dashboard({ books, members, loans, transactions, navigate }: {
+function Dashboard({ name, books, members, loans, transactions, navigate }: {
+  name: string
   books: Book[]
   members: Member[]
   loans: Loan[]
@@ -728,7 +864,7 @@ function Dashboard({ books, members, loans, transactions, navigate }: {
   return (
     <div className="dashboard-page">
       <section className="dashboard-hero">
-        <div><span className="hero-eyebrow"><span /> PUSTAKAWAN PUSTAKAIN</span><h2>Selamat datang,<br /><span>Siti Nurhaliza!</span></h2><p>Kelola perpustakaan dengan mudah<br className="hero-break" /> dan lebih efisien bersama PustakaIn.</p><button type="button" onClick={() => navigate('/pustakawan/books')}>Kelola koleksi <ArrowRight size={15} /></button></div>
+        <div><span className="hero-eyebrow"><span /> PUSTAKAWAN PUSTAKAIN</span><h2>Selamat datang,<br /><span>{name}!</span></h2><p>Kelola perpustakaan dengan mudah<br className="hero-break" /> dan lebih efisien bersama PustakaIn.</p><button type="button" onClick={() => navigate('/pustakawan/books')}>Kelola koleksi <ArrowRight size={15} /></button></div>
       </section>
       <div className="stat-grid">{stats.map(({ title, value, note, icon: Icon, tone }) => <article className="stat-card" key={title}><span className={`stat-icon ${tone}`}><Icon size={20} /></span><div><span>{title}</span><strong>{value}</strong><small>{note}</small></div><i className={`stat-watermark ${tone}`}><Icon size={47} /></i></article>)}</div>
       <div className="dashboard-columns">
@@ -1729,16 +1865,19 @@ function MembersPage({ members, search, onSearch, onAdd, onDelete }: {
 
 function VerificationPage({ members, onStatus, onDelete }: {
   members: Member[]
-  onStatus: (id: number, status: Member['status']) => void
+  onStatus: (id: number, status: Member['status'], rejectionReason?: string) => void | Promise<void>
   onDelete: (member: Member) => void
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'Semua' | 'Menunggu' | 'Ditolak'>('Semua')
   const [page, setPage] = useState(1)
+  const [rejectingMember, setRejectingMember] = useState<Member | null>(null)
+  const [rejectionReason, setRejectionReason] = useState('')
+  const [selectedMember, setSelectedMember] = useState<Member | null>(null)
   const pageSize = 5
   const reviewable = members.filter((member) => member.status !== 'Aktif')
   const normalizedQuery = query.trim().toLocaleLowerCase('id')
-  const filtered = reviewable.filter((member) => (filter === 'Semua' || member.status === filter) && `${member.name} ${member.email} ${member.number}`.toLocaleLowerCase('id').includes(normalizedQuery))
+  const filtered = reviewable.filter((member) => (filter === 'Semua' || member.status === filter) && `${member.name} ${member.email} ${member.number} ${member.identityNumber ?? ''} ${member.phone ?? ''}`.toLocaleLowerCase('id').includes(normalizedQuery))
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, pageCount)
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
@@ -1755,6 +1894,14 @@ function VerificationPage({ members, onStatus, onDelete }: {
     { value: 'Menunggu', label: 'Menunggu', icon: Clock3 },
     { value: 'Ditolak', label: 'Ditolak', icon: X },
   ]
+
+  function submitRejection(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!rejectingMember || !rejectionReason.trim()) return
+    void onStatus(rejectingMember.id, 'Ditolak', rejectionReason.trim())
+    setRejectingMember(null)
+    setRejectionReason('')
+  }
 
   return (
     <section className="category-management-page">
@@ -1783,14 +1930,15 @@ function VerificationPage({ members, onStatus, onDelete }: {
             <thead><tr><th>No</th><th>Pendaftar</th><th>Jenis</th><th>No. Anggota / Kelas</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>{visible.map((member, index) => <tr key={member.id}>
               <td data-label="No">{(currentPage - 1) * pageSize + index + 1}</td>
-              <td data-label="Pendaftar"><span className="member-name-cell"><i>{member.name.split(' ').map((word) => word[0]).join('').slice(0, 2)}</i><span><strong>{member.name}</strong><small>{member.email}</small></span></span></td>
+              <td data-label="Pendaftar"><span className="member-name-cell"><i>{member.name.split(' ').map((word) => word[0]).join('').slice(0, 2)}</i><span><strong>{member.name}</strong><small>{member.email || 'Email tidak dicantumkan'}</small></span></span></td>
               <td data-label="Jenis">{member.type}</td>
               <td data-label="No. Anggota / Kelas">{member.number}</td>
               <td data-label="Status"><span className={`member-status-pill ${member.status === 'Menunggu' ? 'pending' : 'rejected'}`}><i />{member.status}</span></td>
               <td data-label="Aksi"><span className="member-verification-actions">
-                <button type="button" className="approve-button" onClick={() => onStatus(member.id, 'Aktif')} aria-label={`Setujui ${member.name}`}><Check size={15} /> Setujui</button>
+                {member.registrationId !== undefined && <button type="button" className="member-detail-action" onClick={() => setSelectedMember(member)} aria-label={`Lihat data ${member.name}`}><Eye size={15} /> Detail</button>}
+                {(member.status === 'Menunggu' || member.registrationId === undefined) && <button type="button" className="approve-button" onClick={() => onStatus(member.id, 'Aktif')} aria-label={`Setujui ${member.name}`}><Check size={15} /> Setujui</button>}
                 {member.status === 'Menunggu'
-                  ? <button type="button" className="reject-button" onClick={() => onStatus(member.id, 'Ditolak')} aria-label={`Tolak ${member.name}`}><X size={15} /> Tolak</button>
+                  ? <button type="button" className="reject-button" onClick={() => { setRejectingMember(member); setRejectionReason('') }} aria-label={`Tolak ${member.name}`}><X size={15} /> Tolak</button>
                   : <button type="button" className="book-row-action delete" onClick={() => onDelete(member)} aria-label={`Hapus pendaftar ${member.name}`}><Trash2 size={15} /></button>}
               </span></td>
             </tr>)}</tbody>
@@ -1806,6 +1954,33 @@ function VerificationPage({ members, onStatus, onDelete }: {
           </nav>
         </footer>
       </section>
+      {selectedMember && <section className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedMember(null) }}>
+        <div className="data-dialog member-registration-detail" role="dialog" aria-modal="true" aria-labelledby="registration-detail-title">
+          <div className="dialog-heading"><div><span className="content-eyebrow">DATA PENDAFTAR</span><h2 id="registration-detail-title">{selectedMember.name}</h2></div><button type="button" onClick={() => setSelectedMember(null)} aria-label="Tutup detail"><X size={19} /></button></div>
+          <dl className="member-registration-detail-grid">
+            <div><dt>NIK / NIS / NIP</dt><dd>{selectedMember.identityNumber || '—'}</dd></div>
+            <div><dt>Jenis kelamin</dt><dd>{selectedMember.gender || '—'}</dd></div>
+            <div><dt>Tanggal lahir</dt><dd>{selectedMember.dateOfBirth || '—'}</dd></div>
+            <div><dt>Jenis pengguna</dt><dd>{selectedMember.type}</dd></div>
+            <div><dt>Sekolah / instansi</dt><dd>{selectedMember.institution || '—'}</dd></div>
+            <div><dt>Kelas / pekerjaan</dt><dd>{selectedMember.classOrJob || '—'}</dd></div>
+            <div><dt>Nomor telepon</dt><dd>{selectedMember.phone || '—'}</dd></div>
+            <div><dt>Email</dt><dd>{selectedMember.email || 'Tidak dicantumkan'}</dd></div>
+            <div className="member-registration-address"><dt>Alamat</dt><dd>{selectedMember.address || '—'}</dd></div>
+            {selectedMember.rejectionReason && <div className="member-registration-address"><dt>Alasan penolakan</dt><dd>{selectedMember.rejectionReason}</dd></div>}
+          </dl>
+        </div>
+      </section>}
+      {rejectingMember && <section className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRejectingMember(null) }}>
+        <div className="data-dialog" role="dialog" aria-modal="true" aria-labelledby="member-rejection-title">
+          <div className="dialog-heading"><div><span className="content-eyebrow">VERIFIKASI ANGGOTA</span><h2 id="member-rejection-title">Tolak pendaftaran</h2></div><button type="button" onClick={() => setRejectingMember(null)} aria-label="Tutup formulir penolakan"><X size={19} /></button></div>
+          <form className="dialog-form" onSubmit={submitRejection}>
+            <p className="member-rejection-explanation">Berikan alasan penolakan untuk {rejectingMember.name}. Alasan ini akan dikirim melalui email jika pendaftar mencantumkannya.</p>
+            <label>Alasan penolakan<textarea required maxLength={1000} rows={4} value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} placeholder="Contoh: Data identitas perlu diperbaiki." /></label>
+            <div className="dialog-actions"><button type="button" className="secondary-action" onClick={() => setRejectingMember(null)}>Batal</button><button type="submit" className="reject-button"><X size={15} /> Tolak Pendaftaran</button></div>
+          </form>
+        </div>
+      </section>}
     </section>
   )
 }

@@ -10,28 +10,34 @@ import {
   BookOpen,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronRight,
   Clock3,
   FileText,
   Heart,
   History,
   Home,
+  AlertTriangle,
+  LogOut,
   MapPin,
   Mic,
   Minus,
   Plus,
   Printer,
+  QrCode,
   Search,
+  Settings,
   SlidersHorizontal,
   Sparkles,
   Tag,
   UserRound,
   UsersRound,
-  X,
 } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import type { LucideIcon } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import borrowingGuideGirl from '../assets/borrowing-guide-girl.png'
+import { apiRequest } from '../shared/api'
 import './UserApp.css'
 
 type Book = {
@@ -51,10 +57,10 @@ type Book = {
   stock: number
 }
 
-type Page = 'welcome' | 'home' | 'search' | 'voice' | 'detail' | 'borrower' | 'borrow-success' | 'recommendations' | 'location' | 'history' | 'profile' | 'guide'
+type Page = 'welcome' | 'home' | 'search' | 'voice' | 'detail' | 'borrower' | 'borrow-success' | 'recommendations' | 'location' | 'history' | 'loans' | 'favorites' | 'profile' | 'guide' | 'members' | 'registration'
 type Filter = 'Semua' | 'Buku' | 'Penulis' | 'Kategori'
-type HomeCategory = 'Semua' | 'Sejarah' | 'Biografi' | 'Novel'
 type UserCategory = 'student' | 'visitor'
+type MemberNavId = 'home' | 'search' | 'loans' | 'history' | 'favorites'
 type BorrowerIdentity = {
   category: UserCategory
   name: string
@@ -178,16 +184,27 @@ const searchHistory = [
   { query: 'Buku anak', date: '27 Des 2026', time: '15.45', type: 'Suara' },
 ]
 
-const navigation: { id: 'home' | 'history' | 'profile'; label: string; icon: LucideIcon }[] = [
+function readLoanRecords(): LoanRecord[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem('pustakain-loan-requests') ?? '[]') as unknown
+    return Array.isArray(stored) ? stored as LoanRecord[] : []
+  } catch {
+    return []
+  }
+}
+
+const navigation: { id: MemberNavId; label: string; icon: LucideIcon }[] = [
   { id: 'home', label: 'Beranda', icon: Home },
+  { id: 'search', label: 'Katalog Buku', icon: BookOpen },
+  { id: 'loans', label: 'Peminjaman Saya', icon: CalendarDays },
   { id: 'history', label: 'Riwayat', icon: History },
-  { id: 'profile', label: 'Profil', icon: UserRound },
+  { id: 'favorites', label: 'Favorit', icon: Heart },
 ]
 
 const pagePaths: Record<Page, string> = {
   welcome: '/',
   home: '/beranda',
-  search: '/pencarian',
+  search: '/katalog-buku',
   voice: '/pencarian-suara',
   detail: '/detail-buku',
   borrower: '/identitas-peminjam',
@@ -195,13 +212,18 @@ const pagePaths: Record<Page, string> = {
   guide: '/cara-peminjaman',
   recommendations: '/rekomendasi',
   location: '/lokasi-rak',
+  loans: '/peminjaman-saya',
   history: '/riwayat',
+  favorites: '/favorit',
   profile: '/profil',
+  members: '/anggota',
+  registration: '/pendaftaran-anggota',
 }
 
 const routePages: Record<string, Page> = {
   '/': 'welcome',
   '/beranda': 'home',
+  '/katalog-buku': 'search',
   '/pencarian': 'search',
   '/pencarian-suara': 'voice',
   '/detail-buku': 'detail',
@@ -210,8 +232,12 @@ const routePages: Record<string, Page> = {
   '/cara-peminjaman': 'guide',
   '/rekomendasi': 'recommendations',
   '/lokasi-rak': 'location',
+  '/peminjaman-saya': 'loans',
   '/riwayat': 'history',
+  '/favorit': 'favorites',
   '/profil': 'profile',
+  '/anggota': 'members',
+  '/pendaftaran-anggota': 'registration',
 }
 
 function BookCover({ book, className = '' }: { book: Book; className?: string }) {
@@ -231,7 +257,7 @@ function revealPageElements() {
   if (!pageContent) return
 
   const candidates = pageContent.querySelectorAll(
-    'h1,h2,h3,h4,p,button,.welcome-panel,.home-search,.quick-link,.book-card,.book-section,.history-entry,.loan-history-entry,.profile-stats > div,.detail-card,.metadata-grid > div,.location-info,.library-map,.borrowing-guide-step,.borrower-book-info,.borrower-form,.recommendation-grid,.result-heading',
+    'h1,h2,h3,h4,p,button,.welcome-panel,.home-search,.quick-link,.book-card,.book-section,.history-entry,.loan-history-entry,.profile-stats > div,.detail-card,.metadata-grid > div,.location-info,.library-map,.borrowing-guide-step,.borrower-book-info,.borrower-form,.recommendation-grid,.result-heading,.registration-qr-card,.public-registration-form',
   )
   if (!('IntersectionObserver' in window)) {
     candidates.forEach((element) => element.classList.add('is-fade-visible'))
@@ -281,14 +307,19 @@ export default function UserApp() {
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('Semua')
-  const [homeCategory, setHomeCategory] = useState<HomeCategory>('Semua')
   const [selectedBook, setSelectedBook] = useState<Book>(books[0])
   const [userCategory, setUserCategory] = useState<UserCategory>('visitor')
   const [borrowerIdentity, setBorrowerIdentity] = useState<LoanRecord | null>(null)
   const [favorites, setFavorites] = useState<number[]>([2])
+  const [loanRecords, setLoanRecords] = useState<LoanRecord[]>(readLoanRecords)
+  const [memberName] = useState(() => localStorage.getItem('pustakain-librarian-name') ?? 'Pembaca')
+  const [memberRole] = useState(() => localStorage.getItem('pustakain-session-role') === 'anggota' ? 'Anggota' : 'Pengunjung')
   const [listening, setListening] = useState(false)
   const [history, setHistory] = useState(searchHistory)
-
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [sidebarAccountMenuOpen, setSidebarAccountMenuOpen] = useState(false)
+  const [topbarAccountMenuOpen, setTopbarAccountMenuOpen] = useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   useEffect(() => {
     if (!routePages[location.pathname]) navigate('/beranda', { replace: true })
   }, [location.pathname, navigate])
@@ -312,24 +343,19 @@ export default function UserApp() {
       return !term || target.toLocaleLowerCase('id').includes(term)
     })
   }, [filter, submittedQuery])
-
-  const homeBooks = useMemo(() => {
-    const term = submittedQuery.toLocaleLowerCase('id')
-    return books.filter((book) => {
-      const matchesTerm = !term || `${book.title} ${book.author} ${book.category} ${book.genre}`
-        .toLocaleLowerCase('id')
-        .includes(term)
-      return matchesTerm && (homeCategory === 'Semua' || book.category === homeCategory)
-    })
-  }, [homeCategory, submittedQuery])
+  const favoriteBooks = useMemo(
+    () => favorites.slice().reverse()
+      .map((id) => books.find((book) => book.id === id))
+      .filter((book): book is Book => book !== undefined),
+    [favorites],
+  )
 
   function search(value = query) {
     const clean = value.trim()
     setQuery(clean)
     setSubmittedQuery(clean)
     setFilter('Semua')
-    setHomeCategory('Semua')
-    if (page !== 'home') setPage('search')
+    setPage('search')
   }
 
   function openBook(book: Book) {
@@ -348,8 +374,23 @@ export default function UserApp() {
       : [...current, selectedBook.id])
   }
 
-  function navTo(id: 'home' | 'history' | 'profile') {
+  function navTo(id: MemberNavId) {
     setPage(id)
+  }
+
+  function openProfileSettings() {
+    setSidebarAccountMenuOpen(false)
+    setTopbarAccountMenuOpen(false)
+    setPage('profile')
+  }
+
+  function signOut() {
+    localStorage.removeItem('pustakain-librarian-token')
+    localStorage.removeItem('pustakain-pustakawan-session')
+    localStorage.removeItem('pustakain-session-role')
+    localStorage.removeItem('pustakain-librarian-name')
+    setLogoutConfirmOpen(false)
+    navigate('/login')
   }
 
   function continueBorrowing(identity: BorrowerIdentity) {
@@ -359,18 +400,55 @@ export default function UserApp() {
       status: 'Menunggu',
       transactionNumber: `PK-${Date.now()}`,
     }
-    const stored = JSON.parse(localStorage.getItem('pustakain-loan-requests') ?? '[]') as unknown[]
-    localStorage.setItem('pustakain-loan-requests', JSON.stringify([...stored, request]))
+    const updatedRecords = [...loanRecords, request]
+    localStorage.setItem('pustakain-loan-requests', JSON.stringify(updatedRecords))
+    setLoanRecords(updatedRecords)
     setBorrowerIdentity(request)
     setPage('borrow-success')
   }
 
   const selectedIsFavorite = favorites.includes(selectedBook.id)
-  const activeNav = page === 'history' ? 'history' : page === 'profile' ? 'profile' : 'home'
+  const activeNav: MemberNavId = page === 'search'
+    ? 'search'
+    : page === 'loans'
+      ? 'loans'
+      : page === 'history'
+        ? 'history'
+        : page === 'favorites'
+          ? 'favorites'
+          : 'home'
   return (
-    <div className={`library-shell ${page === 'welcome' ? 'welcome-mode' : ''} ${page === 'borrower' ? 'borrower-mode' : ''} ${page === 'borrow-success' ? 'borrow-success-mode' : ''} ${page === 'voice' ? 'voice-mode' : ''}`}>
+    <div className={`library-shell ${page === 'welcome' ? 'welcome-mode' : ''} ${page === 'home' ? 'member-dashboard-mode' : ''} ${page === 'borrower' ? 'borrower-mode' : ''} ${page === 'borrow-success' ? 'borrow-success-mode' : ''} ${page === 'voice' ? 'voice-mode' : ''}`}>
+      {page !== 'welcome' && page !== 'registration' && page !== 'borrower' && page !== 'borrow-success' && (
+        <aside className="member-sidebar">
+          <button type="button" className="member-sidebar-brand" onClick={() => setPage('home')} aria-label="PustakaIn beranda anggota">
+            <span className="member-sidebar-brand-icon"><BookOpen size={24} /></span>
+            <span><strong>Pustaka<span>In</span></strong><small>Tekan, Bicara, Temukan Buku</small></span>
+          </button>
+          <nav className="member-sidebar-nav" aria-label="Navigasi anggota">
+            <span className="member-sidebar-heading">MENU ANGGOTA</span>
+            {navigation.map(({ id, label, icon: Icon }) => (
+              <button type="button" key={id} className={activeNav === id ? 'active' : ''} aria-current={activeNav === id ? 'page' : undefined} onClick={() => navTo(id)}>
+                <Icon size={19} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="member-sidebar-account-wrap">
+            {sidebarAccountMenuOpen && <div className="member-account-menu member-sidebar-account-menu" role="menu">
+              <button type="button" role="menuitem" onClick={openProfileSettings}><Settings size={16} /> Pengaturan</button>
+              <button type="button" role="menuitem" onClick={() => { setSidebarAccountMenuOpen(false); setLogoutConfirmOpen(true) }}><LogOut size={16} /> Keluar</button>
+            </div>}
+            <button type="button" className={`member-sidebar-account ${sidebarAccountMenuOpen ? 'is-open' : ''}`} aria-haspopup="menu" aria-expanded={sidebarAccountMenuOpen} onClick={() => { setTopbarAccountMenuOpen(false); setSidebarAccountMenuOpen((open) => !open) }}>
+              <span className="member-sidebar-avatar">{memberName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
+              <span><strong>{memberName}</strong><small>{memberRole}</small></span>
+              <ChevronDown size={16} />
+            </button>
+          </div>
+        </aside>
+      )}
       <main className="main-panel">
-        <header className="topbar">
+        <header className={`topbar ${page === 'home' ? 'member-dashboard-topbar' : ''}`}>
           <div className="topbar-heading">
             <button type="button" className="app-brand" onClick={() => setPage('home')} aria-label="Kembali ke beranda PustakaIn">
               <span className="app-brand-icon"><BookOpen size={29} /></span>
@@ -378,13 +456,57 @@ export default function UserApp() {
             </button>
           </div>
           <div className="topbar-actions">
-            <button type="button" className="notification-button" aria-label="Notifikasi"><Bell size={19} /><i /></button>
+            {page === 'home' && (
+              <form className="top-search member-top-search" role="search" onSubmit={(event) => { event.preventDefault(); search() }}>
+                <Search size={17} aria-hidden="true" />
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari buku atau penulis..." aria-label="Cari buku atau penulis" />
+                <button type="submit" aria-label="Cari"><ArrowRight size={16} /></button>
+              </form>
+            )}
+            {page === 'home' ? (
+              <div className="member-notification-control">
+                <button
+                  type="button"
+                  className="notification-button"
+                  aria-label="Notifikasi"
+                  aria-expanded={notificationsOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => setNotificationsOpen((open) => !open)}
+                >
+                  <Bell size={19} />
+                </button>
+                {notificationsOpen && (
+                  <div className="member-notification-popover" role="dialog" aria-label="Notifikasi">
+                    <strong>Notifikasi</strong>
+                    <p>Belum ada notifikasi baru.</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button type="button" className="notification-button" aria-label="Notifikasi"><Bell size={19} /><i /></button>
+            )}
+            {page === 'home' && (
+              <>
+                <span className="topbar-divider member-topbar-divider" aria-hidden="true" />
+                <div className="member-top-account-wrap">
+                  <button type="button" className={`top-account member-top-account ${topbarAccountMenuOpen ? 'is-open' : ''}`} aria-label={`Akun ${memberName}, ${memberRole}`} aria-haspopup="menu" aria-expanded={topbarAccountMenuOpen} onClick={() => { setSidebarAccountMenuOpen(false); setTopbarAccountMenuOpen((open) => !open) }}>
+                    <span className="member-sidebar-avatar">{memberName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
+                    <span><strong>{memberName}</strong><small>{memberRole}</small></span>
+                    <ChevronDown size={16} />
+                  </button>
+                  {topbarAccountMenuOpen && <div className="member-account-menu member-top-account-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={openProfileSettings}><Settings size={16} /> Pengaturan</button>
+                    <button type="button" role="menuitem" onClick={() => { setTopbarAccountMenuOpen(false); setLogoutConfirmOpen(true) }}><LogOut size={16} /> Keluar</button>
+                  </div>}
+                </div>
+              </>
+            )}
           </div>
         </header>
 
         <div className={`page-content ${page === 'home' ? 'home-content' : ''} ${page === 'detail' ? 'detail-content' : ''}`}>
           {page === 'welcome' && <WelcomePage onSelect={selectUserCategory} />}
-          {page === 'home' && <HomePage query={query} setQuery={setQuery} submittedQuery={submittedQuery} books={homeBooks} category={homeCategory} setCategory={setHomeCategory} onSearch={search} setPage={setPage} onOpen={openBook} />}
+          {page === 'home' && <HomePage books={books} favorites={favoriteBooks} loans={loanRecords} memberName={memberName} setPage={setPage} onOpen={openBook} />}
           {page === 'search' && <SearchPage query={query} setQuery={setQuery} onSearch={search} results={searchResults} filter={filter} setFilter={setFilter} onOpen={openBook} />}
           {page === 'voice' && <VoicePage listening={listening} setListening={setListening} onSearch={search} />}
           {page === 'detail' && <DetailPage book={selectedBook} favorite={selectedIsFavorite} onFavorite={toggleFavorite} setPage={setPage} />}
@@ -393,17 +515,34 @@ export default function UserApp() {
           {page === 'recommendations' && <RecommendationsPage onOpen={openBook} />}
           {page === 'location' && <LocationPage book={selectedBook} />}
           {page === 'history' && <HistoryPage entries={history} onSearch={search} onClear={() => setHistory([])} />}
-          {page === 'profile' && <ProfilePage favorites={books.filter((book) => favorites.includes(book.id))} onOpen={openBook} />}
+          {page === 'loans' && <HistoryPage entries={history} onSearch={search} onClear={() => setHistory([])} initialActivityMode="Riwayat Peminjaman" />}
+          {page === 'favorites' && <FavoritesPage favorites={favoriteBooks} onOpen={openBook} />}
+          {page === 'profile' && <ProfilePage favorites={favoriteBooks} onOpen={openBook} />}
           {page === 'guide' && <BorrowingGuidePage />}
+          {page === 'members' && <MemberRegistrationQrPage onRegister={() => setPage('registration')} />}
+          {page === 'registration' && <PublicMemberRegistrationPage />}
         </div>
       </main>
 
-      {page !== 'welcome' && (
+      {page !== 'welcome' && page !== 'registration' && (
         <nav className="mobile-nav" aria-label="Navigasi bawah">
           {navigation.map(({ id, label, icon: Icon }) => (
             <button type="button" key={id} className={activeNav === id ? 'active' : ''} onClick={() => navTo(id)}><Icon size={20} /><span>{label}</span></button>
           ))}
         </nav>
+      )}
+      {logoutConfirmOpen && (
+        <div className="member-logout-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setLogoutConfirmOpen(false) }}>
+          <section className="member-logout-dialog" role="alertdialog" aria-modal="true" aria-labelledby="member-logout-title" aria-describedby="member-logout-description">
+            <span className="member-logout-icon"><AlertTriangle size={23} /></span>
+            <h2 id="member-logout-title">Konfirmasi Keluar</h2>
+            <p id="member-logout-description">Apakah Anda yakin ingin keluar dari akun anggota?</p>
+            <div>
+              <button type="button" className="member-logout-cancel" onClick={() => setLogoutConfirmOpen(false)}>Batal</button>
+              <button type="button" className="member-logout-confirm" onClick={signOut}><LogOut size={15} /> Ya, Keluar</button>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   )
@@ -440,57 +579,254 @@ function WelcomePage({ onSelect }: { onSelect: (category: UserCategory) => void 
   )
 }
 
-function HomePage({ query, setQuery, submittedQuery, books: homeBooks, category, setCategory, onSearch, setPage, onOpen }: {
-  query: string
-  setQuery: (value: string) => void
-  submittedQuery: string
+function HomePage({ books: collectionBooks, favorites, loans, memberName, setPage, onOpen }: {
   books: Book[]
-  category: HomeCategory
-  setCategory: (category: HomeCategory) => void
-  onSearch: (value?: string) => void
+  favorites: Book[]
+  loans: LoanRecord[]
+  memberName: string
   setPage: (page: Page) => void
   onOpen: (book: Book) => void
 }) {
+  const availableCopies = collectionBooks.reduce((total, book) => total + book.stock, 0)
+  const latestLoans = loans.slice()
+    .sort((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt))
+    .slice(0, 4)
+  const stats: { label: string; value: number; icon: LucideIcon; tone: string; destination: Page }[] = [
+    { label: 'Koleksi Buku', value: collectionBooks.length, icon: BookOpen, tone: 'blue', destination: 'search' },
+    { label: 'Buku Tersedia', value: availableCopies, icon: UsersRound, tone: 'cyan', destination: 'search' },
+    { label: 'Peminjaman Saya', value: loans.length, icon: CalendarDays, tone: 'purple', destination: 'loans' },
+    { label: 'Buku Favorit', value: favorites.length, icon: Heart, tone: 'amber', destination: 'favorites' },
+  ]
+
   return (
-    <div className="home-page">
-      <section className="welcome-panel home-hero">
-        <div className="welcome-copy">
-          <span className="overline"><BookOpen size={14} /> RUANG BACA DIGITALMU</span>
-          <h2>Temukan buku<br /><span>favoritmu.</span></h2>
-          <p>Gunakan pencarian suara atau jelajahi koleksi untuk menemukan bacaan favoritmu.</p>
-          <button type="button" className="primary-button" onClick={() => document.querySelector<HTMLInputElement>('.home-search-input')?.focus()}>Jelajahi koleksi <ArrowRight size={16} /></button>
+    <div className="member-dashboard">
+      <section className="member-dashboard-greeting">
+        <div className="member-dashboard-greeting-copy">
+          <span className="overline">DASHBOARD ANGGOTA</span>
+          <h1>Halo, {memberName}! <span aria-hidden="true">👋</span></h1>
+          <p>Selamat datang di Perpustakaan PustakaIn. Semoga harimu penuh ilmu dan inspirasi!</p>
+          <span className="member-dashboard-shortcuts">
+            <button type="button" onClick={() => setPage('voice')}><Mic size={14} /> Pencarian Suara</button>
+            <button type="button" onClick={() => setPage('guide')}><FileText size={14} /> Panduan</button>
+          </span>
         </div>
       </section>
 
-      <section className="home-search">
-        <Search size={19} />
-        <input className="home-search-input" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') onSearch() }} placeholder="Cari buku, penulis, atau kategori..." aria-label="Cari buku" />
-        {query && <button type="button" className="clear-button" onClick={() => onSearch('')} aria-label="Hapus pencarian"><X size={17} /></button>}
-        <button type="button" className="voice-shortcut" onClick={() => setPage('voice')} aria-label="Pencarian suara"><Mic size={18} /></button>
-        <button type="button" className="search-button" onClick={() => onSearch()}>Cari Buku</button>
+      <section className="member-dashboard-stats" aria-label="Ringkasan anggota">
+        {stats.map(({ label, value, icon: Icon, tone, destination }) => (
+          <button type="button" className="member-dashboard-stat" key={label} onClick={() => setPage(destination)}>
+            <span className={`member-dashboard-stat-icon ${tone}`}><Icon size={22} /></span>
+            <span><strong>{value.toLocaleString('id-ID')}</strong><small>{label}</small></span>
+          </button>
+        ))}
       </section>
 
-      <div className="quick-links">
-        <QuickLink icon={History} title="Riwayat" subtitle="Lihat pencarianmu" onClick={() => setPage('history')} />
-        <QuickLink icon={BookOpen} title="Cara Peminjaman" subtitle="Lihat panduan peminjaman" onClick={() => setPage('guide')} />
-        <QuickLink icon={MapPin} title="Lokasi Rak" subtitle="Temukan bukumu" onClick={() => setPage('location')} />
-      </div>
+      <div className="member-dashboard-grid">
+        <div className="member-dashboard-main-column">
+          <section className="member-dashboard-card member-dashboard-books">
+            <div className="member-dashboard-card-heading">
+              <h2><Bookmark size={20} /> Buku Terbaru</h2>
+              <button type="button" onClick={() => setPage('search')}>Lihat Semua <ArrowRight size={15} /></button>
+            </div>
+            <div className="member-dashboard-book-grid">
+              {collectionBooks.slice(0, 4).map((book) => (
+                <button type="button" className="member-dashboard-book-card" key={book.id} onClick={() => onOpen(book)}>
+                  <img src={book.image} alt="" loading="lazy" />
+                  <strong>{book.title}</strong>
+                  <small>{book.author}</small>
+                  <span>{book.category}</span>
+                </button>
+              ))}
+            </div>
+          </section>
 
-      <FeaturedBookSection
-        title={submittedQuery ? 'Hasil Pencarian' : 'Buku Populer'}
-        action={submittedQuery ? undefined : () => setPage('recommendations')}
-        books={submittedQuery || category !== 'Semua' ? homeBooks : homeBooks.slice(0, 4)}
-        category={category}
-        setCategory={setCategory}
-        onOpen={onOpen}
-      />
-      {!submittedQuery && category === 'Semua' && <BookSection title="Rekomendasi Untukmu" subtitle="Buku pilihan berdasarkan minatmu" action={() => setPage('recommendations')} books={books.slice(2, 6)} onOpen={onOpen} />}
+          <section className="member-dashboard-card member-dashboard-favorites">
+            <div className="member-dashboard-card-heading">
+              <h2><Heart size={20} /> Buku Favorit Anda</h2>
+              <button type="button" onClick={() => setPage('favorites')}>Lihat Semua <ArrowRight size={15} /></button>
+            </div>
+            {favorites.length ? (
+              <div className="member-dashboard-favorite-list">
+                {favorites.slice(0, 5).map((book) => (
+                  <button type="button" className="member-dashboard-favorite-book" key={book.id} onClick={() => onOpen(book)}>
+                    <img src={book.image} alt="" loading="lazy" />
+                    <span><strong>{book.title}</strong><small>{book.author}</small></span>
+                    <Heart size={18} fill="currentColor" />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="member-dashboard-empty-favorite">Belum ada buku favorit. Simpan buku dari katalog untuk melihatnya di sini.</p>
+            )}
+          </section>
+        </div>
+
+        <div className="member-dashboard-side-column">
+          <section className="member-dashboard-card member-dashboard-last-loan">
+            <div className="member-dashboard-card-heading">
+              <h2><History size={20} /> Peminjaman Terakhir</h2>
+            </div>
+            {latestLoans.length ? (
+              <div className="member-dashboard-loan-content">
+                <div className="member-dashboard-loan-list">
+                  {latestLoans.map((loan) => {
+                    const loanBook = collectionBooks.find((book) => book.id === loan.bookId)
+                    const loanDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(loan.createdAt))
+                    return (
+                      <article className="member-dashboard-loan-book" key={loan.transactionNumber}>
+                        {loanBook
+                          ? <img src={loanBook.image} alt="" loading="lazy" />
+                          : <span className="member-dashboard-loan-cover"><BookOpen size={19} /></span>}
+                        <div>
+                          <strong>{loanBook?.title ?? 'Buku perpustakaan'}</strong>
+                          {loanBook && <small>{loanBook.author}</small>}
+                          <small className="member-dashboard-loan-date"><CalendarDays size={13} /> Diajukan {loanDate}</small>
+                          <span className="member-dashboard-loan-status">{loan.status}</span>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+                <button type="button" className="member-dashboard-detail-button" onClick={() => setPage('loans')}>Lihat Detail <ArrowRight size={16} /></button>
+              </div>
+            ) : (
+              <div className="member-dashboard-no-loan">
+                <span><BookOpen size={24} /></span>
+                <p>Belum ada peminjaman buku.</p>
+                <button type="button" onClick={() => setPage('search')}>Jelajahi katalog <ArrowRight size={14} /></button>
+              </div>
+            )}
+          </section>
+
+        </div>
+      </div>
     </div>
   )
 }
 
-function QuickLink({ icon: Icon, title, subtitle, onClick }: { icon: LucideIcon; title: string; subtitle: string; onClick: () => void }) {
-  return <button type="button" className="quick-link" onClick={onClick}><span className="quick-link-icon"><Icon size={19} /></span><span className="quick-link-copy"><strong>{title}</strong><small>{subtitle}</small></span><ChevronRight size={16} /></button>
+function MemberRegistrationQrPage({ onRegister }: { onRegister: () => void }) {
+  const registrationUrl = `${window.location.origin}${pagePaths.registration}`
+
+  return (
+    <div className="standard-page registration-qr-page">
+      <div className="registration-qr-heading">
+        <span className="registration-qr-icon"><QrCode size={22} /></span>
+        <span className="overline">GABUNG KOMUNITAS PUSTAKAIN</span>
+        <h2>Daftar Anggota</h2>
+        <p>Satu formulir untuk semua jenis anggota. Pindai QR ini menggunakan kamera HP untuk memulai pendaftaran.</p>
+      </div>
+      <section className="registration-qr-card">
+        <div className="registration-qr-code"><QRCodeSVG value={registrationUrl} size={220} level="Q" title="QR code formulir pendaftaran anggota PustakaIn" /></div>
+        <div className="registration-qr-copy">
+          <span className="registration-step">01 · PINDAI QR</span>
+          <h3>Mulai dari ponselmu</h3>
+          <p>QR code ini membuka formulir pendaftaran PustakaIn. Isi identitas dengan benar, lalu kirim untuk ditinjau pustakawan.</p>
+          <button type="button" className="primary-button" onClick={onRegister}>Buka Formulir Pendaftaran <ArrowRight size={16} /></button>
+        </div>
+      </section>
+      <div className="registration-qr-note"><Check size={17} /><span>Data digunakan untuk proses verifikasi dan keanggotaan aktif setelah disetujui pustakawan.</span></div>
+    </div>
+  )
+}
+
+type RegistrationFormValues = {
+  name: string
+  identity_number: string
+  gender: string
+  date_of_birth: string
+  user_type: string
+  institution: string
+  class_or_job: string
+  phone: string
+  email: string
+  address: string
+}
+
+function PublicMemberRegistrationPage() {
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [reference, setReference] = useState('')
+  const [maxBirthDate] = useState(() => {
+    const today = new Date()
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  })
+
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setError('')
+    const form = event.currentTarget
+    const formData = new FormData(form)
+    const values: RegistrationFormValues = {
+      name: String(formData.get('name') ?? ''),
+      identity_number: String(formData.get('identity_number') ?? ''),
+      gender: String(formData.get('gender') ?? ''),
+      date_of_birth: String(formData.get('date_of_birth') ?? ''),
+      user_type: String(formData.get('user_type') ?? ''),
+      institution: String(formData.get('institution') ?? ''),
+      class_or_job: String(formData.get('class_or_job') ?? ''),
+      phone: String(formData.get('phone') ?? ''),
+      email: String(formData.get('email') ?? ''),
+      address: String(formData.get('address') ?? ''),
+    }
+
+    try {
+      const response = await apiRequest<{ data: { reference: string } }>('/member-registrations', {
+        method: 'POST',
+        body: JSON.stringify(values),
+      })
+      setReference(response.data.reference)
+      form.reset()
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Pendaftaran tidak berhasil dikirim.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (reference) {
+    return (
+      <section className="standard-page registration-result-page">
+        <div className="registration-result-card">
+          <span className="registration-result-icon"><Check size={27} /></span>
+          <span className="overline">PENDAFTARAN TERKIRIM</span>
+          <h1>Terima kasih sudah mendaftar!</h1>
+          <p>Data Anda tersimpan dan sedang menunggu verifikasi pustakawan.</p>
+          <strong className="registration-reference">Nomor pendaftaran: {reference}</strong>
+          <small>Informasi hasil verifikasi akan dikirim ke alamat email yang Anda cantumkan.</small>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <div className="standard-page public-registration-page">
+      <div className="registration-form-heading">
+        <span className="overline">KOMUNITAS PUSTAKAIN</span>
+        <h1>Formulir Pendaftaran Anggota</h1>
+        <p>Lengkapi data di bawah ini. Kolom bertanda <b>*</b> wajib diisi.</p>
+      </div>
+      <form className="public-registration-form" onSubmit={submitRegistration}>
+        <div className="registration-form-grid">
+          <label><span>Nama lengkap <b>*</b></span><input name="name" required maxLength={160} autoComplete="name" placeholder="Nama sesuai identitas" /></label>
+          <label><span>NIK / NIS / NIP <b>*</b></span><input name="identity_number" required maxLength={32} placeholder="Nomor identitas" /></label>
+          <label><span>Jenis kelamin <b>*</b></span><select name="gender" required defaultValue=""><option value="" disabled>Pilih jenis kelamin</option><option>Laki-laki</option><option>Perempuan</option></select></label>
+          <label><span>Tanggal lahir <b>*</b></span><input name="date_of_birth" required type="date" max={maxBirthDate} /></label>
+          <label><span>Jenis pengguna <b>*</b></span><select name="user_type" required defaultValue=""><option value="" disabled>Pilih jenis pengguna</option><option>Siswa</option><option>Guru</option><option>Staf</option><option>Mahasiswa</option><option>Umum</option></select></label>
+          <label><span>Asal sekolah / instansi</span><input name="institution" maxLength={180} placeholder="Opsional" /></label>
+          <label><span>Kelas / pekerjaan</span><input name="class_or_job" maxLength={120} placeholder="Opsional" /></label>
+          <label><span>Nomor telepon <b>*</b></span><input name="phone" required type="tel" maxLength={24} autoComplete="tel" placeholder="08xxxxxxxxxx" /></label>
+          <label><span>Email <b>*</b></span><input name="email" required type="email" maxLength={254} autoComplete="email" placeholder="nama@email.com" /></label>
+          <label className="registration-address-field"><span>Alamat <b>*</b></span><textarea name="address" required maxLength={2000} rows={3} autoComplete="street-address" placeholder="Alamat lengkap" /></label>
+        </div>
+        {error && <p className="registration-form-error" role="alert">{error}</p>}
+        <div className="registration-form-footer">
+          <p>Dengan mengirim formulir, data Anda akan ditinjau oleh pustakawan sebelum keanggotaan disetujui.</p>
+          <button type="submit" className="primary-button" disabled={submitting}>{submitting ? 'Mengirim...' : 'Ajukan Pendaftaran'} <ArrowRight size={16} /></button>
+        </div>
+      </form>
+    </div>
+  )
 }
 
 function BorrowSuccessPage({ book, identity, onHome }: {
@@ -592,38 +928,6 @@ function BookSection({ title, subtitle, action, books: sectionBooks, onOpen }: {
     <section className="book-section">
       <div className="section-heading"><div><h2>{title}</h2><p>{subtitle}</p></div><button type="button" className="text-button" onClick={action}>Lihat Semua <ArrowRight size={15} /></button></div>
       <div className="book-grid">{sectionBooks.map((book) => <BookCard key={book.id} book={book} onOpen={onOpen} />)}</div>
-    </section>
-  )
-}
-
-function FeaturedBookSection({ title, action, books: sectionBooks, category, setCategory, onOpen }: {
-  title: string
-  action?: () => void
-  books: Book[]
-  category: HomeCategory
-  setCategory: (category: HomeCategory) => void
-  onOpen: (book: Book) => void
-}) {
-  const categories: HomeCategory[] = ['Semua', 'Sejarah', 'Biografi', 'Novel']
-  return (
-    <section className="featured-section">
-      <div className="section-heading">
-        <div><h2>{title}</h2></div>
-        {action && <button type="button" className="text-button" onClick={action}>Lihat Semua <ArrowRight size={15} /></button>}
-      </div>
-      <div className="featured-filter-row" aria-label="Filter kategori buku">
-        {categories.map((item) => <button type="button" key={item} className={`filter-chip ${category === item ? 'selected' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}
-      </div>
-      <div className="featured-book-grid">
-        {sectionBooks.length ? sectionBooks.map((book) => (
-          <button type="button" className="featured-book-card scroll-reveal" key={book.id} onClick={() => onOpen(book)}>
-            <img src={book.image} alt="" loading="lazy" />
-            <span className="featured-book-shade" />
-            <span className="featured-book-brand">PustakaIn</span>
-            <span className="featured-book-copy"><strong>{book.title}</strong><small>{book.author}</small></span>
-          </button>
-        )) : <p className="featured-empty">Tidak ada buku yang cocok. Coba kata kunci atau kategori lain.</p>}
-      </div>
     </section>
   )
 }
@@ -814,13 +1118,14 @@ function LocationPage({ book }: { book: Book }) {
   )
 }
 
-function HistoryPage({ entries: allEntries, onSearch, onClear }: {
+function HistoryPage({ entries: allEntries, onSearch, onClear, initialActivityMode = 'Riwayat Pencarian' }: {
   entries: typeof searchHistory
   onSearch: (value?: string) => void
   onClear: () => void
+  initialActivityMode?: 'Riwayat Pencarian' | 'Riwayat Peminjaman'
 }) {
   const [mode, setMode] = useState('Semua')
-  const [activityMode, setActivityMode] = useState<'Riwayat Pencarian' | 'Riwayat Peminjaman'>('Riwayat Pencarian')
+  const [activityMode, setActivityMode] = useState(initialActivityMode)
   const [loanMode, setLoanMode] = useState('Semua')
   const [loanRecords] = useState<LoanRecord[]>(() => {
     try {
@@ -840,8 +1145,17 @@ function HistoryPage({ entries: allEntries, onSearch, onClear }: {
   return (
     <div className="standard-page history-page">
       <div className="result-heading">
-        <div><span className="overline">AKTIVITAS TERAKHIR</span><h2>Riwayat Aktivitas</h2><p>Temukan kembali pencarian dan peminjaman buku Anda.</p></div>
-        {activityMode === 'Riwayat Pencarian' && allEntries.length > 0 && <button type="button" className="clear-history" onClick={onClear}>Hapus riwayat</button>}
+        <div><span className="overline">AKTIVITAS TERAKHIR</span><h2>{activityMode === 'Riwayat Peminjaman' ? 'Peminjaman Saya' : 'Riwayat Aktivitas'}</h2><p>Temukan kembali pencarian dan peminjaman buku Anda.</p></div>
+        {activityMode === 'Riwayat Pencarian' && (
+          <div className="history-heading-actions">
+            <select className="history-filter" aria-label="Filter riwayat pencarian" value={mode} onChange={(event) => setMode(event.target.value)}>
+              <option value="Semua">Semua</option>
+              <option value="Suara">Suara</option>
+              <option value="Ketik">Ketik</option>
+            </select>
+            {allEntries.length > 0 && <button type="button" className="clear-history" onClick={onClear}>Hapus riwayat</button>}
+          </div>
+        )}
       </div>
       <div className="history-activity-tabs" role="tablist" aria-label="Jenis riwayat">
         {(['Riwayat Pencarian', 'Riwayat Peminjaman'] as const).map((value) => (
@@ -850,7 +1164,6 @@ function HistoryPage({ entries: allEntries, onSearch, onClear }: {
       </div>
       {activityMode === 'Riwayat Pencarian' ? (
         <>
-          <div className="history-tabs">{['Semua', 'Suara', 'Ketik'].map((value) => <button type="button" key={value} className={mode === value ? 'selected' : ''} onClick={() => setMode(value)}>{value}</button>)}</div>
           {entries.length ? <div className="history-list">{entries.map((item) => <button type="button" className="history-entry" key={item.query} onClick={() => onSearch(item.query)}><span className="history-icon"><Search size={17} /></span><span className="history-text"><strong>{item.query}</strong><small>{item.date} <i /> {item.time}</small></span><span className="history-mode">{item.type === 'Suara' ? <Mic size={14} /> : <Search size={14} />}{item.type}</span><ChevronRight size={17} /></button>)}</div> : <div className="empty-state"><span><History size={22} /></span><h3>Belum ada riwayat pencarian</h3><p>Pencarian yang kamu lakukan akan muncul di sini.</p></div>}
         </>
       ) : (
@@ -892,6 +1205,19 @@ function ProfilePage({ favorites: favoriteBooks, onOpen }: { favorites: Book[]; 
       <div className="profile-stats"><div><BookOpen size={19} /><strong>12</strong><span>Buku dibaca</span></div><div><Heart size={19} /><strong>{favoriteBooks.length}</strong><span>Buku favorit</span></div><div><Clock3 size={19} /><strong>8 jam</strong><span>Waktu membaca</span></div></div>
       <BookSection title="Buku Favorit" subtitle="Koleksi yang kamu simpan" action={() => undefined} books={favoriteBooks} onOpen={onOpen} />
       {!favoriteBooks.length && <div className="empty-state"><span><Heart size={22} /></span><h3>Belum ada buku favorit</h3><p>Simpan buku yang kamu suka untuk menemukannya lagi.</p></div>}
+    </div>
+  )
+}
+
+function FavoritesPage({ favorites: favoriteBooks, onOpen }: { favorites: Book[]; onOpen: (book: Book) => void }) {
+  return (
+    <div className="standard-page favorites-page">
+      <div className="result-heading">
+        <div><span className="overline">KOLEKSI PRIBADI</span><h2>Favorit</h2><p>Buku yang kamu simpan untuk dibaca nanti.</p></div>
+      </div>
+      {favoriteBooks.length
+        ? <BookSection title="Buku Favorit" subtitle="Koleksi yang kamu simpan" action={() => undefined} books={favoriteBooks} onOpen={onOpen} />
+        : <div className="empty-state"><span><Heart size={22} /></span><h3>Belum ada buku favorit</h3><p>Simpan buku yang kamu suka untuk menemukannya lagi.</p></div>}
     </div>
   )
 }
